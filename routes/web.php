@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\AuthController;
@@ -36,22 +37,29 @@ Route::get('/auth/session', function () {
     return response()->view('auth.session')->header('Cache-Control', 'no-store');
 })->middleware('spring.auth')->name('auth.session')->block(30, 30);
 
-// Los módulos legados se conservan, pero no se ejecutan durante la transición.
-Route::middleware([\App\Http\Middleware\BlockLegacyModules::class])->withoutMiddleware([\Illuminate\Routing\Middleware\SubstituteBindings::class])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+// Dashboard: utiliza la autenticación de Spring Boot.
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware('spring.auth')
+    ->name('dashboard');
 
-    Route::get('/perfil', [PerfilController::class, 'edit'])->name('perfil.edit');
-    Route::post('/perfil', [PerfilController::class, 'update'])->name('perfil.update');
+// Los módulos legados se conservan bloqueados durante la transición.
+Route::middleware([\App\Http\Middleware\BlockLegacyModules::class])
+    ->withoutMiddleware([\Illuminate\Routing\Middleware\SubstituteBindings::class])
+    ->group(function () {
 
-    Route::resource('ingresos', IngresoController::class)->except(['show']);
-    Route::resource('gastos', GastoController::class)->except(['show']);
+        Route::get('/perfil', [PerfilController::class, 'edit'])->name('perfil.edit');
+        Route::post('/perfil', [PerfilController::class, 'update'])->name('perfil.update');
 
-    Route::resource('metas', MetaAhorroController::class)->except(['edit', 'update']);
-    Route::post('/metas/{meta}/aportar', [MetaAhorroController::class, 'aportar'])->name('metas.aportar');
+        Route::resource('ingresos', IngresoController::class)->except(['show']);
+        Route::resource('gastos', GastoController::class)->except(['show']);
 
-    Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones.index');
-    Route::post('/notificaciones/{notificacion}/leida', [NotificacionController::class, 'marcarLeida'])->name('notificaciones.leida');
+        Route::resource('metas', MetaAhorroController::class)->except(['edit', 'update']);
+        Route::post('/metas/{meta}/aportar', [MetaAhorroController::class, 'aportar'])->name('metas.aportar');
 
-    Route::get('/historial', [HistorialController::class, 'index'])->name('historial.index');
-    Route::get('/reportes', [ReporteController::class, 'index'])->name('reportes.index');
-});
+        Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones.index');
+        Route::post('/notificaciones/{notificacion}/leida', [NotificacionController::class, 'marcarLeida'])->name('notificaciones.leida');
+
+        Route::get('/historial', [HistorialController::class, 'index'])->name('historial.index');
+        Route::get('/reportes', [ReporteController::class, 'index'])->name('reportes.index');
+
+    });
