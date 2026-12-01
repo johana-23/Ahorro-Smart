@@ -35,3 +35,9 @@ Thumbs.db
 # Archivos temporales de Composer
 /composer-cache/
 /composer-temp/
+
+# Orquestador local y secretos
+/.runtime/
+/smart-ahorro.env
+*.pem
+/smart-ahorro-api/src/main/resources/application-integration.properties
