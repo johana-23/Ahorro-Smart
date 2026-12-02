@@ -1,4 +1,3 @@
-
 package com.smartahorro.smart_ahorro_api.dto;
 
 import java.math.BigDecimal;
@@ -16,6 +15,9 @@ public class DashboardResponse {
     private List<MovimientoDTO> movimientos;
     private String recomendacion;
     private long notificacionesNuevas;
+    private java.util.Map<String,Object> analisis;
+    public java.util.Map<String,Object> getAnalisis() { return analisis; }
+    public void setAnalisis(java.util.Map<String,Object> analisis) { this.analisis = analisis; }
 
     public DashboardResponse() {
     }
@@ -88,6 +90,15 @@ public class DashboardResponse {
         private BigDecimal ingresosAproximados;
         private BigDecimal gastosMensuales;
         private BigDecimal saldoActual;
+        private BigDecimal dineroBolsilloEstimado;
+        private BigDecimal ahorroReservado;
+        private java.time.LocalDate fechaReferencia;
+        public BigDecimal getDineroBolsilloEstimado() { return dineroBolsilloEstimado; }
+        public void setDineroBolsilloEstimado(BigDecimal valor) { dineroBolsilloEstimado = valor; }
+        public BigDecimal getAhorroReservado() { return ahorroReservado; }
+        public void setAhorroReservado(BigDecimal valor) { ahorroReservado = valor; }
+        public java.time.LocalDate getFechaReferencia() { return fechaReferencia; }
+        public void setFechaReferencia(java.time.LocalDate valor) { fechaReferencia = valor; }
 
         public BigDecimal getIngresosAproximados() {
             return ingresosAproximados;
@@ -116,6 +127,12 @@ public class DashboardResponse {
 
     public static class SemaforoDTO {
         private String color;
+        private String inicio;
+        private String fin;
+        public String getInicio() { return inicio; }
+        public void setInicio(String inicio) { this.inicio = inicio; }
+        public String getFin() { return fin; }
+        public void setFin(String fin) { this.fin = fin; }
         private String mensaje;
 
         public String getColor() {

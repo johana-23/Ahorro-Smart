@@ -7,21 +7,57 @@
 @section('page-subtitle', 'Este es el resumen de tu salud financiera hoy.')
 
 @section('content')
+  <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:16px;">
+    <x-card titulo="Saldo disponible real">
+      @if ($perfil->saldo_actual === null)
+        <p>Sin saldo inicial disponible registrado.</p>
+        <small>El registro del saldo inicial se habilitará al migrar su módulo.</small>
+      @else
+        <h2>${{ number_format($perfil->saldo_actual, 2, ',', '.') }}</h2>
+        <small>Fecha de referencia: {{ $perfil->fecha_referencia }}</small>
+      @endif
+    </x-card>
+    <x-card titulo="Ahorro reservado en metas">
+      <h2>${{ number_format($perfil->ahorro_reservado, 2, ',', '.') }}</h2>
+      <small>No forma parte del saldo disponible.</small>
+    </x-card>
+    <x-card titulo="Dinero de bolsillo estimado">
+      @if ($perfil->dinero_bolsillo_estimado === null)
+        <p>Completa tu perfil financiero cuando esté disponible.</p>
+      @else
+        <h2>${{ number_format($perfil->dinero_bolsillo_estimado, 2, ',', '.') }}</h2>
+        <small>Ingresos aproximados menos gastos mensuales declarados. No es saldo real ni capacidad de ahorro
+          definitiva.</small>
+      @endif
+    </x-card>
+  </div>
+  <div style="margin-bottom:16px;">
+    <x-card titulo="Balance del período">
+      <p>{{ $analisis['inicio'] }} a {{ $analisis['fin'] }}</p>
+      <div style="display:flex; gap:24px; flex-wrap:wrap;">
+        <span>Ingresos: ${{ number_format($analisis['ingresos'], 2, ',', '.') }}</span>
+        <span>Gastos: ${{ number_format($analisis['gastos'], 2, ',', '.') }}</span>
+        <strong>Balance: ${{ number_format($analisis['balance'], 2, ',', '.') }}</strong>
+      </div>
+    </x-card>
+  </div>
 
   <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
 
-    {{-- SEMÃFORO FINANCIERO (RF-032) --}}
-    <x-card titulo="SemÃ¡foro financiero">
+    {{-- SEMÁFORO FINANCIERO (RF-025) --}}
+    <x-card titulo="Semáforo financiero">
       <div style="display:flex; align-items:center; gap:12px;">
-        <span class="semaforo-punto semaforo-{{ $semaforo['color'] }}" style="width:28px;height:28px;"></span>
+        <span class="semaforo-punto semaforo-{{ $semaforo['color'] }}"
+          style="width:28px;height:28px;{{ $semaforo['color'] === 'indeterminado' ? 'background:#94a3b8;' : '' }}"></span>
         <div>
           <p style="margin:0; font-weight:600; text-transform:capitalize;">{{ $semaforo['color'] }}</p>
           <p style="margin:0; font-size:13px; color:var(--texto-secundario);">{{ $semaforo['mensaje'] }}</p>
+          <small>Referencia: {{ $semaforo['inicio'] }} a {{ $semaforo['fin'] }}</small>
         </div>
       </div>
     </x-card>
 
-    {{-- PLANTA DE AHORRO (RF-033) --}}
+    {{-- PLANTA DE AHORRO (RF-026) --}}
     <x-card titulo="Planta de ahorro">
       <div class="planta-card">
         <div class="planta-emoji">{{ $planta->emoji }}</div>
@@ -29,7 +65,9 @@
           {{ $planta->mensaje }}
         </p>
         @if ($planta->estado_planta !== 'floreciendo' && $metas->isNotEmpty())
-          <a href="{{ route('metas.show', $metas->first()) }}" class="btn-primario" style="display:inline-block; margin-top:6px;">Cuidar planta</a>
+          <button type="button" class="btn-primario" disabled
+            style="display:inline-block; margin-top:6px; opacity:.65; cursor:not-allowed;"
+            title="Metas de ahorro en migración">Cuidar planta (en migración)</button>
         @endif
       </div>
     </x-card>
@@ -40,11 +78,14 @@
     {{-- METAS ACTIVAS --}}
     <x-card titulo="Tus metas activas">
       <x-slot:acciones>
-        <a href="{{ route('metas.index') }}" style="font-size:13px; color:var(--acento);">Ver todas â†’</a>
+        <span role="link" aria-disabled="true" style="font-size:13px; color:var(--texto-secundario); cursor:not-allowed;"
+          title="Metas de ahorro en migración">Ver todas (en migración)</span>
       </x-slot:acciones>
 
       @if ($metas->isEmpty())
-        <p style="color:var(--texto-secundario); margin:0;">AÃºn no tienes metas activas. <a href="{{ route('metas.create') }}">Crea una</a>.</p>
+        <p style="color:var(--texto-secundario); margin:0;">Aún no tienes metas activas. <span role="link"
+            aria-disabled="true" style="cursor:not-allowed;" title="Metas de ahorro en migración">Crea una cuando el módulo
+            esté disponible</span>.</p>
       @else
         @foreach ($metas as $meta)
           <div style="margin-bottom:14px;">
@@ -58,27 +99,35 @@
       @endif
     </x-card>
 
-    {{-- RECOMENDACIÃ“N (RF-031) --}}
-    <x-card titulo="ðŸ’¡ RecomendaciÃ³n para ti">
+    {{-- RECOMENDACIÓN (Recomendación determinista) --}}
+    <x-card titulo="💡 Recomendación para ti (reglas)">
       <p style="margin:0; font-size:14px;">{{ $recomendacion }}</p>
     </x-card>
   </div>
 
-  {{-- ÃšLTIMOS MOVIMIENTOS --}}
-  <x-card titulo="Ãšltimos movimientos">
+  {{-- ÚLTIMOS MOVIMIENTOS --}}
+  <x-card titulo="Últimos movimientos">
     @if ($movimientos->isEmpty())
       <p style="color:var(--texto-secundario); margin:0;">Sin movimientos recientes.</p>
     @else
       <table class="tabla-lista">
-        <thead><tr><th>Fecha</th><th>Tipo</th><th>DescripciÃ³n</th><th>Monto</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Tipo</th>
+            <th>Descripción</th>
+            <th>Monto</th>
+          </tr>
+        </thead>
         <tbody>
           @foreach ($movimientos as $m)
             <tr>
               <td>{{ \Illuminate\Support\Carbon::parse($m['fecha'])->format('d/m/Y') }}</td>
               <td><x-badge :tipo="$m['tipo'] === 'Ingreso' ? 'cumplida' : 'variable'">{{ $m['tipo'] }}</x-badge></td>
-              <td>{{ $m['descripcion'] ?: 'â€”' }}</td>
-              <td style="color: {{ $m['tipo'] === 'Ingreso' ? 'var(--semaforo-verde)' : 'var(--semaforo-rojo)' }}; font-weight:600;">
-                {{ $m['tipo'] === 'Ingreso' ? '+' : '-' }} ${{ number_format($m['monto'], 0, ',', '.') }}
+              <td>{{ $m['descripcion'] ?: '—' }}</td>
+              <td
+                style="color: {{ $m['tipo'] === 'Ingreso' ? 'var(--semaforo-verde)' : 'var(--semaforo-rojo)' }}; font-weight:600;">
+                {{ $m['tipo'] === 'Ingreso' ? '+' : '-' }} ${{ number_format($m['monto'], 2, ',', '.') }}
               </td>
             </tr>
           @endforeach

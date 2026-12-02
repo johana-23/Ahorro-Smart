@@ -17,7 +17,8 @@ class AuthController extends Controller
 {
     public function __construct(
         private readonly AuthApiService $auth
-    ) {}
+    ) {
+    }
 
     public function showLogin()
     {
@@ -46,7 +47,7 @@ class AuthController extends Controller
                 'spring_auth.expires_at' => time() + max((int) $result['expiresIn'] - 10, 0),
             ]);
 
-            return redirect()->route('auth.session');
+            return redirect()->route('dashboard');
 
         } catch (InvalidApiCredentialsException $e) {
             return back()

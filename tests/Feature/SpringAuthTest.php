@@ -28,7 +28,7 @@ class SpringAuthTest extends TestCase
             '*/api/v1/auth/me' => Http::response(['userId' => 123]),
         ]);
         $this->post('/login', ['email' => 'prueba@example.com', 'password' => 'ClaveDePrueba'])
-            ->assertRedirect(route('auth.session'))
+            ->assertRedirect(route('dashboard'))
             ->assertSessionHas('spring_auth.user_id', 123)
             ->assertSessionHas('spring_auth.refresh_token', $refresh);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/me')
@@ -67,7 +67,7 @@ class SpringAuthTest extends TestCase
 
     public function test_legacy_module_is_blocked(): void
     {
-        $this->get('/dashboard')->assertStatus(503);
+        $this->get('/perfil')->assertStatus(503);
         Http::assertNothingSent();
     }
 }

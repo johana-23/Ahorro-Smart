@@ -1,9 +1,14 @@
-
 package com.smartahorro.smart_ahorro_api.entity;
 
-import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "gasto")
@@ -17,7 +22,7 @@ public class Gasto {
     @Column(name = "descripcion")
     private String descripcion;
 
-    @Column(name = "monto", precision = 10, scale = 2)
+    @Column(name = "monto", precision = 12, scale = 2)
     private BigDecimal monto;
 
     @Column(name = "fecha_gasto")

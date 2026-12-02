@@ -16,6 +16,8 @@ public interface GastoRepository extends JpaRepository<Gasto, Long> {
 
     List<Gasto> findByUsuarioId(Long usuarioId);
 
+    List<Gasto> findTop5ByUsuarioIdAndFechaGastoLessThanEqualOrderByFechaGastoDescIdDesc(Long usuarioId, LocalDate fin);
+
     List<Gasto> findTop5ByUsuarioIdOrderByFechaGastoDesc(Long usuarioId);
 
     List<Gasto> findByUsuarioIdAndFechaGastoBetween(

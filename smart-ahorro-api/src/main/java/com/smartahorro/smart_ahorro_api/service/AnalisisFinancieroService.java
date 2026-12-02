@@ -1,12 +1,5 @@
 package com.smartahorro.smart_ahorro_api.service;
 
-import com.smartahorro.smart_ahorro_api.entity.Categoria;
-import com.smartahorro.smart_ahorro_api.entity.Gasto;
-import com.smartahorro.smart_ahorro_api.repository.CategoriaRepository;
-import com.smartahorro.smart_ahorro_api.repository.GastoRepository;
-import com.smartahorro.smart_ahorro_api.repository.IngresoRepository;
-import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -14,6 +7,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+
+import com.smartahorro.smart_ahorro_api.entity.Categoria;
+import com.smartahorro.smart_ahorro_api.entity.Gasto;
+import com.smartahorro.smart_ahorro_api.repository.CategoriaRepository;
+import com.smartahorro.smart_ahorro_api.repository.GastoRepository;
+import com.smartahorro.smart_ahorro_api.repository.IngresoRepository;
 
 @Service
 public class AnalisisFinancieroService {
@@ -33,19 +34,19 @@ public class AnalisisFinancieroService {
 
     public Map<String, Object> generar(Long usuarioId) {
 
-        // Primer día del mes actual.
-        // No se utiliza una fecha final para incluir todos
-        // los registros existentes desde el inicio del mes.
-        LocalDate inicioMes = LocalDate.now().withDayOfMonth(1);
+        return generar(usuarioId, LocalDate.now(java.time.ZoneId.of("America/Bogota")));
+    }
+
+    public Map<String, Object> generar(Long usuarioId, LocalDate hoy) {
+        LocalDate inicioMes = hoy.withDayOfMonth(1);
 
         // ==========================
         // INGRESOS DEL MES
         // ==========================
 
         BigDecimal ingresosMes = ingresoRepository
-                .findByUsuarioIdAndFechaIngresoGreaterThanEqual(
-                        usuarioId,
-                        inicioMes)
+                .findByUsuarioIdAndFechaIngresoBetween(
+                        usuarioId, inicioMes, hoy)
                 .stream()
                 .map(i -> i.getMonto() != null
                         ? i.getMonto()
@@ -57,9 +58,8 @@ public class AnalisisFinancieroService {
         // ==========================
 
         List<Gasto> gastos = gastoRepository
-                .findByUsuarioIdAndFechaGastoGreaterThanEqual(
-                        usuarioId,
-                        inicioMes);
+                .findByUsuarioIdAndFechaGastoBetween(
+                        usuarioId, inicioMes, hoy);
 
         BigDecimal gastosMes = sumar(gastos);
 
@@ -102,9 +102,8 @@ public class AnalisisFinancieroService {
         BigDecimal categoriaTopMonto = null;
 
         List<GastoRepository.CategoriaGastoResumen> categorias =
-                gastoRepository.obtenerTotalesPorCategoriaDesdeFecha(
-                        usuarioId,
-                        inicioMes);
+                gastoRepository.obtenerTotalesPorCategoria(
+                        usuarioId, inicioMes, hoy);
 
         if (!categorias.isEmpty()) {
 
@@ -131,6 +130,8 @@ public class AnalisisFinancieroService {
 
         Map<String, Object> resultado = new HashMap<>();
 
+        resultado.put("inicio", inicioMes.toString());
+        resultado.put("fin", hoy.toString());
         resultado.put("ingresos_mes", ingresosMes);
         resultado.put("gastos_mes", gastosMes);
         resultado.put("balance_mes", balanceMes);
