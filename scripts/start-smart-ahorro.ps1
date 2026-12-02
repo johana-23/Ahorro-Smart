@@ -1,370 +1,237 @@
-$env:JDK_JAVA_OPTIONS = "--enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow"
 #Requires -Version 5.1
-$ErrorActionPreference = "Stop"
+param(
+    [ValidateSet('Supervisor','Spring','Laravel')][string]$Mode = 'Supervisor',
+    [string]$RunDir,
+    [string]$PhpBin,
+    [string]$BashBin
+)
+$ErrorActionPreference = 'Stop'
+$RootDir = Split-Path -Parent $PSScriptRoot
+$SpringDir = Join-Path $RootDir 'smart-ahorro-api'
 
-$RootDir    = Split-Path -Parent $PSScriptRoot
-$EnvFile    = Join-Path $RootDir "smart-ahorro.env"
-$RuntimeDir = Join-Path $RootDir ".runtime"
-$PidFile    = Join-Path $RuntimeDir "pids.json"
-
-if (-not (Test-Path $RuntimeDir)) {
-    New-Item -ItemType Directory -Path $RuntimeDir -Force | Out-Null
+# Workers do not create descendants until the supervisor assigns them to its job.
+if ($Mode -ne 'Supervisor') {
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        $gate = Join-Path $RunDir ($Mode + '.go')
+        while (-not (Test-Path -LiteralPath $gate)) {
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'Supervisor no autorizo el inicio.' }
+            Start-Sleep -Milliseconds 100
+        }
+        if ($Mode -eq 'Spring') {
+            Set-Location -LiteralPath $SpringDir
+            $env:SA_PHP_BIN = $PhpBin
+            Remove-Item Env:BASH_ENV -ErrorAction SilentlyContinue
+            $runner = (Join-Path $PSScriptRoot 'run-spring-local.sh').Replace('\','/')
+            & $BashBin --noprofile --norc $runner
+        } else {
+            Set-Location -LiteralPath $RootDir
+            # Laravel keeps its own .env; do not leak Spring credentials from the parent.
+            $vars = @('DB_URL','DB_USERNAME','DB_PASSWORD','DB_DATABASE','DB_HOST','DB_PORT','DB_CONNECTION','DB_SOCKET','SMART_AHORRO_JWT_PRIVATE_KEY','SMART_AHORRO_JWT_PUBLIC_KEY','SMART_AHORRO_WEB_URL','SMART_AHORRO_MAIL_FROM','SMART_AHORRO_ENV_FILE','SPRING_MAIL_HOST','SPRING_MAIL_PORT','SPRING_MAIL_USERNAME','SPRING_MAIL_PASSWORD','SPRING_DATASOURCE_URL','SPRING_DATASOURCE_USERNAME','SPRING_DATASOURCE_PASSWORD')
+            foreach ($name in $vars) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+            $env:SMART_AHORRO_API_URL = 'http://127.0.0.1:8080'
+            $env:APP_URL = 'http://localhost:8000'
+            & $PhpBin artisan serve --host=127.0.0.1 --port=8000
+        }
+        exit $LASTEXITCODE
+    } catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
 }
 
-function Write-Banner {
-    Write-Host "============================================================" -ForegroundColor Cyan
-    Write-Host "   SMART AHORRO - EJECUCION CENTRALIZADA                    " -ForegroundColor Cyan
-    Write-Host "   Laravel (PHP) + Spring Boot (Java) | Una sola terminal   " -ForegroundColor Cyan
-    Write-Host "============================================================" -ForegroundColor Cyan
-}
+$RuntimeDir = Join-Path $RootDir '.runtime'
+$ActiveFile = Join-Path $RuntimeDir 'active.json'
+$Lock = $null
+$Job = $null
+$Workers = @()
+$Readers = @()
+$ExitCode = 0
+$OwnState = $false
+$RunDir = $null
 
-function Read-KeyValueFile([string]$Path) {
-    $map = @{}
-    if (Test-Path $Path) {
-        Get-Content $Path -Encoding UTF8 | ForEach-Object {
-            $line = $_.Trim()
-            if ($line -and -not $line.StartsWith("#") -and $line.Contains("=")) {
-                $parts = $line.Split("=", 2)
-                $key = $parts[0].Trim()
-                $val = $parts[1].Trim().Trim('"').Trim("'")
-                $map[$key] = $val
+function Find-GitBash {
+    $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $candidates = @()
+    if ($git) {
+        $base = Split-Path -Parent (Split-Path -Parent $git.Source)
+        $candidates += Join-Path $base 'bin\bash.exe'
+        $candidates += Join-Path $base 'usr\bin\bash.exe'
+    }
+    if ($env:ProgramFiles) { $candidates += Join-Path $env:ProgramFiles 'Git\bin\bash.exe' }
+    if ($env:LOCALAPPDATA) { $candidates += Join-Path $env:LOCALAPPDATA 'Programs\Git\bin\bash.exe' }
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+    throw 'No se encontro Git Bash. Instala Git for Windows o configura Git en PATH.'
+}
+function Assert-PortFree([int]$Port) {
+    $listeners = Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq $Port
+    if ($listeners) { throw "Puerto $Port ocupado. Deten manualmente el servicio correspondiente; no se cerrara ningun proceso ajeno." }
+}
+function Show-Logs {
+    foreach ($entry in $Readers) {
+        $entry.Reader.DiscardBufferedData()
+        # Read only bytes appended since last poll, including output without a final newline.
+        $chunk = $entry.Reader.ReadToEnd()
+        if ($chunk) {
+            foreach ($line in ($chunk -split '\r?\n')) {
+                if ($line) { Write-Host "[$($entry.Tag)] $line" }
             }
         }
     }
-    return $map
 }
-
-function Find-ComponentDir([string]$BaseDir, [string]$MarkerFile, [string]$Configured) {
-    if ($Configured -and $Configured -ne "AUTO") {
-        $candidate = if ([System.IO.Path]::IsPathRooted($Configured)) { $Configured } else { Join-Path $BaseDir $Configured }
-        if (Test-Path (Join-Path $candidate $MarkerFile)) {
-            return (Resolve-Path $candidate).Path
-        }
+function Start-Worker([string]$Kind) {
+    $stdout = Join-Path $RunDir ($Kind + '.out.log')
+    $stderr = Join-Path $RunDir ($Kind + '.err.log')
+    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Mode {1} -RunDir "{2}" -PhpBin "{3}" -BashBin "{4}"' -f $PSCommandPath,$Kind,$RunDir,$PhpBin,$BashBin
+    $proc = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WorkingDirectory $RootDir -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    try { $Job.Add($proc) } catch {
+        # The gate is still closed; this worker has not launched any service.
+        if (-not $proc.HasExited) { $proc.Kill() }
+        throw
     }
-    if (Test-Path (Join-Path $BaseDir $MarkerFile)) {
-        return (Resolve-Path $BaseDir).Path
+    $script:Workers += $proc
+    foreach ($path in @($stdout,$stderr)) {
+        $stream = [IO.File]::Open($path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+        $reader = [IO.StreamReader]::new($stream,[Text.Encoding]::UTF8)
+        $script:Readers += [pscustomobject]@{Tag=$Kind;Reader=$reader}
     }
-    $found = Get-ChildItem -Path $BaseDir -Directory -Depth 2 -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notmatch '\\(vendor|node_modules|target|\.git|\.runtime)\\' } |
-        Where-Object { Test-Path (Join-Path $_.FullName $MarkerFile) } |
-        Select-Object -First 1
-    if ($found) { return $found.FullName }
-    return $null
+    New-Item -ItemType File -Path (Join-Path $RunDir ($Kind + '.go')) | Out-Null
+    return $proc
 }
-
-function Resolve-PhpBin([string]$Configured) {
-    if ($Configured -and $Configured -ne "AUTO" -and (Test-Path $Configured)) { return $Configured }
-    $cmd = Get-Command php -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-    if (Test-Path "C:\xampp\php\php.exe") { return "C:\xampp\php\php.exe" }
-    return $null
-}
-
-function Resolve-JavaBin {
-    $cmd = Get-Command java -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-    if ($env:JAVA_HOME -and (Test-Path "$env:JAVA_HOME\bin\java.exe")) { return "$env:JAVA_HOME\bin\java.exe" }
-    return $null
-}
-
-function Resolve-MavenBin([string]$SpringDir, [string]$Configured) {
-    if ($Configured -and $Configured -ne "AUTO" -and (Test-Path $Configured)) { return $Configured }
-    $mvnw = Join-Path $SpringDir "mvnw.cmd"
-    if (Test-Path $mvnw) { return $mvnw }
-    $cmd = Get-Command mvn -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-
-    $localMvn = Join-Path $RuntimeDir "maven\apache-maven-3.9.9\bin\mvn.cmd"
-    if (Test-Path $localMvn) { return $localMvn }
-
-    Write-Host "  [INFO] Maven no encontrado en PATH. Descargando Apache Maven 3.9.9 portable en .runtime\maven..." -ForegroundColor Yellow
-    $mavenBase = Join-Path $RuntimeDir "maven"
-    New-Item -ItemType Directory -Path $mavenBase -Force | Out-Null
-    $zipPath = Join-Path $mavenBase "maven.zip"
-    $url = "https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.zip"
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing
-        Expand-Archive -Path $zipPath -DestinationPath $mavenBase -Force
-        Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
-        if (Test-Path $localMvn) { return $localMvn }
-    } catch {
-        Write-Host "  [ERROR] No se pudo descargar Maven automaticamente: $($_.Exception.Message)" -ForegroundColor Red
-    }
-    return $null
-}
-
-function Get-PortStatus([int]$Port) {
-    $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($conn) {
-        $proc = Get-Process -Id $conn.OwningProcess -ErrorAction SilentlyContinue
-        return @{
-            InUse = $true
-            PID   = $conn.OwningProcess
-            Name  = if ($proc) { $proc.ProcessName } else { "Proceso desconocido" }
-        }
-    }
-    return @{ InUse = $false; PID = 0; Name = "" }
-}
-
-function Test-TcpOpen([string]$TargetHost, [int]$Port) {
-    try {
-        $client = New-Object System.Net.Sockets.TcpClient
-        $ar = $client.BeginConnect($TargetHost, $Port, $null, $null)
-        $connected = $ar.AsyncWaitHandle.WaitOne(400, $false)
-        if ($connected -and $client.Connected) {
-            $client.EndConnect($ar)
-            $client.Close()
-            return $true
-        }
-        $client.Close()
-        return $false
-    } catch {
-        return $false
+function Assert-Running {
+    foreach ($worker in $Workers) {
+        if ($worker.HasExited) { Show-Logs; throw "Un servicio finalizo (codigo $($worker.ExitCode)). Revisa sus logs." }
     }
 }
-
-function Stop-ProcessTree([int]$TargetPid) {
-    if ($TargetPid -gt 0) {
+function Test-StopRequested { return (Test-Path -LiteralPath (Join-Path $RunDir 'stop.request')) }
+function Wait-Healthy([string]$Url,[int]$Seconds,[bool]$Spring) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if (Test-StopRequested) { throw [OperationCanceledException]::new('Detencion solicitada.') }
+        Show-Logs
+        Assert-Running
         try {
-            $p = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue
-            if ($p) { & taskkill.exe /PID $TargetPid /T /F 2>&1 | Out-Null }
-        } catch {}
+            $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3 -MaximumRedirection 0 -ErrorAction Stop
+            if ($response.StatusCode -eq 200) {
+                if (-not $Spring) { return }
+                $body = $response.Content | ConvertFrom-Json
+                if ($body.status -eq 'UP' -and $body.service -eq 'smart-ahorro-api') { return }
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 700
     }
+    throw "No respondio la comprobacion HTTP $Url dentro del plazo."
 }
-
-function Start-ChildProcess {
-    param(
-        [string]$Tag,
-        [string]$Color,
-        [string]$Executable,
-        [string]$Arguments,
-        [string]$WorkDir,
-        [hashtable]$EnvVars
-    )
-
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $Executable
-    $psi.Arguments = $Arguments
-    $psi.WorkingDirectory = $WorkDir
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.CreateNoWindow = $true
-    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
-    $psi.StandardErrorEncoding  = [System.Text.Encoding]::UTF8
-
-    if ($EnvVars) {
-        foreach ($k in $EnvVars.Keys) {
-            $psi.EnvironmentVariables[$k] = [string]$EnvVars[$k]
-        }
-    }
-
-    $proc = New-Object System.Diagnostics.Process
-    $proc.StartInfo = $psi
-    $proc.EnableRaisingEvents = $true
-
-    $onOut = {
-        if (-not [string]::IsNullOrWhiteSpace($EventArgs.Data)) {
-            Write-Host "[$($Event.MessageData.Tag)] $($EventArgs.Data)" -ForegroundColor $Event.MessageData.Color
-        }
-    }
-    $onErr = {
-        if (-not [string]::IsNullOrWhiteSpace($EventArgs.Data)) {
-            if ($EventArgs.Data -match '^NOTE:\s+Picked up JDK_JAVA_OPTIONS') { return }
-            Write-Host "[$($Event.MessageData.Tag) | ERR] $($EventArgs.Data)" -ForegroundColor Red
-        }
-    }
-
-    $state = @{ Tag = $Tag; Color = $Color }
-    $subOut = Register-ObjectEvent -InputObject $proc -EventName "OutputDataReceived" -Action $onOut -MessageData $state
-    $subErr = Register-ObjectEvent -InputObject $proc -EventName "ErrorDataReceived"  -Action $onErr -MessageData $state
-
-    [void]$proc.Start()
-    $proc.BeginOutputReadLine()
-    $proc.BeginErrorReadLine()
-
-    return @{
-        Process = $proc
-        SubOut  = $subOut
-        SubErr  = $subErr
-    }
-}
-
-Write-Banner
-$cfg = Read-KeyValueFile $EnvFile
-
-$LaravelDir = Find-ComponentDir -BaseDir $RootDir -MarkerFile "artisan" -Configured $cfg["LARAVEL_DIR"]
-$SpringDir  = Find-ComponentDir -BaseDir $RootDir -MarkerFile "pom.xml" -Configured $cfg["SPRING_DIR"]
-
-if (-not $LaravelDir) {
-    Write-Host "[ERROR CRITICO] No se encontro el proyecto Laravel (artisan)." -ForegroundColor Red
-    exit 1
-}
-if (-not $SpringDir) {
-    Write-Host "[ERROR CRITICO] No se encontro el proyecto Spring Boot (pom.xml)." -ForegroundColor Red
-    exit 1
-}
-
-$laravelEnv = Read-KeyValueFile (Join-Path $LaravelDir ".env")
-function Resolve-Setting([string]$Key, [string]$DefaultVal) {
-    $v = $cfg[$Key]
-    if ($v -and $v -ne "AUTO") { return $v }
-    if ($laravelEnv.ContainsKey($Key) -and $laravelEnv[$Key] -ne "") { return $laravelEnv[$Key] }
-    return $DefaultVal
-}
-
-$LaravelHost    = Resolve-Setting "LARAVEL_HOST" "127.0.0.1"
-$LaravelPort    = [int](Resolve-Setting "LARAVEL_PORT" "8000")
-$SpringHost     = Resolve-Setting "SPRING_HOST" "127.0.0.1"
-$SpringPort     = [int](Resolve-Setting "SPRING_PORT" "8080")
-$DbHost         = Resolve-Setting "DB_HOST" "127.0.0.1"
-$DbPort         = [int](Resolve-Setting "DB_PORT" "3306")
-$DbDatabase     = Resolve-Setting "DB_DATABASE" "smart_ahorro_ia"
-$DbUsername     = Resolve-Setting "DB_USERNAME" "root"
-$DbPassword     = if ($cfg["DB_PASSWORD"] -and $cfg["DB_PASSWORD"] -ne "AUTO") { $cfg["DB_PASSWORD"] } elseif ($laravelEnv.ContainsKey("DB_PASSWORD")) { $laravelEnv["DB_PASSWORD"] } else { "" }
-$LaravelTimeout = [int](Resolve-Setting "LARAVEL_STARTUP_TIMEOUT" "20")
-$SpringTimeout  = [int](Resolve-Setting "SPRING_STARTUP_TIMEOUT" "60")
-
-Write-Host "`n[1/4] Arquitectura detectada:" -ForegroundColor White
-Write-Host "  -> Laravel     : $LaravelDir (Puerto $LaravelPort)"
-Write-Host "  -> Spring Boot : $SpringDir (Puerto $SpringPort)"
-Write-Host "  -> MySQL DB    : $DbDatabase en $DbHost`:$DbPort (Usuario: $DbUsername)"
-
-Write-Host "`n[2/4] Verificando MySQL..." -ForegroundColor White
-if (Test-TcpOpen -TargetHost $DbHost -Port $DbPort) {
-    Write-Host "  [OK] MySQL activo en $DbHost`:$DbPort." -ForegroundColor Green
-} else {
-    Write-Host "  [ADVERTENCIA] MySQL no responde en $DbHost`:$DbPort. Enciende MySQL en XAMPP." -ForegroundColor Yellow
-}
-
-$laravelSvc = $null
-$springSvc  = $null
-$laravelUp  = $false
-$springUp   = $false
 
 try {
-    Write-Host "`n[3/4] Iniciando servicios en paralelo..." -ForegroundColor White
-
-    $phpBin = Resolve-PhpBin $cfg["PHP_BIN"]
-    $port8000 = Get-PortStatus -Port $LaravelPort
-    if (-not $phpBin) {
-        Write-Host "  [ERROR LARAVEL] No se encontro php.exe." -ForegroundColor Red
-    } elseif ($port8000.InUse) {
-        Write-Host "  [CONFLICTO PUERTO] Puerto $LaravelPort ocupado por '$($port8000.Name)' (PID $($port8000.PID))." -ForegroundColor Yellow
-    } else {
-        $laravelSvc = Start-ChildProcess `
-            -Tag "LARAVEL" `
-            -Color "Green" `
-            -Executable $phpBin `
-            -Arguments "artisan serve --host=$LaravelHost --port=$LaravelPort" `
-            -WorkDir $LaravelDir `
-            -EnvVars @{
-                "SPRING_API_URL"     = "http://$SpringHost`:$SpringPort/api"
-                "SPRING_API_TIMEOUT" = "5"
-            }
+    Write-Host '=== SMART AHORRO | Laravel + Spring Boot ===' -ForegroundColor Cyan
+    New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
+    # Exclusive lock is released by Windows even if the supervisor crashes.
+    try { $Lock = [IO.File]::Open((Join-Path $RuntimeDir 'orchestrator.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None) }
+    catch { throw 'Ya existe un orquestador activo o no se pudo obtener el bloqueo local.' }
+    $OwnState = $true
+    Assert-PortFree 8000
+    Assert-PortFree 8080
+    foreach ($path in @('artisan','.env','vendor\autoload.php','smart-ahorro-api\pom.xml','smart-ahorro-api\mvnw','scripts\run-spring-local.sh')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $RootDir $path) -PathType Leaf)) { throw "Falta el archivo $path. Revisa la instalacion local." }
     }
+    if (Test-Path -LiteralPath (Join-Path $RootDir 'bootstrap\cache\config.php')) { throw 'Configuracion Laravel en cache. Ejecuta php artisan config:clear y vuelve a iniciar.' }
+    $envText = Get-Content -LiteralPath (Join-Path $RootDir '.env') -Raw
+    $key = [regex]::Match($envText,'(?m)^[ \t]*APP_KEY[ \t]*=[ \t]*([^\r\n]*)').Groups[1].Value.Trim().Trim('"').Trim("'")
+    if (-not $key -or $key.StartsWith('#')) { throw 'APP_KEY falta en .env de Laravel. No se generara ni reemplazara automaticamente.' }
+    Remove-Variable envText,key
+    $php = Get-Command php.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($php) { $PhpBin = $php.Source }
+    elseif (Test-Path 'C:\xampp\php\php.exe') { $PhpBin = 'C:\xampp\php\php.exe' }
+    else { throw 'No se encontro php.exe. Configura PHP en PATH.' }
+    $BashBin = Find-GitBash
+    Write-Host '[OK] PHP, Git Bash, archivos del proyecto y puertos disponibles.' -ForegroundColor Green
 
-    $javaBin = Resolve-JavaBin
-    $mvnBin  = Resolve-MavenBin -SpringDir $SpringDir -Configured $cfg["MAVEN_BIN"]
-    $port8080 = Get-PortStatus -Port $SpringPort
-    if (-not $javaBin) {
-        Write-Host "  [ERROR SPRING] No se encontro Java (JDK) en PATH ni JAVA_HOME." -ForegroundColor Red
-    } elseif (-not $mvnBin) {
-        Write-Host "  [ERROR SPRING] No se encontro Maven." -ForegroundColor Red
-    } elseif ($port8080.InUse) {
-        Write-Host "  [CONFLICTO PUERTO] Puerto $SpringPort ocupado por '$($port8080.Name)' (PID $($port8080.PID))." -ForegroundColor Yellow
-    } else {
-        $mvnArgs = "/c `"`"$mvnBin`" spring-boot:run `"-Dspring-boot.run.profiles=integration`"`""
-        $springSvc = Start-ChildProcess `
-            -Tag "SPRING " `
-            -Color "Magenta" `
-            -Executable "cmd.exe" `
-            -Arguments $mvnArgs `
-            -WorkDir $SpringDir `
-            -EnvVars @{
-                "SPRING_PORT" = "$SpringPort"
-                "DB_HOST"     = "$DbHost"
-                "DB_PORT"     = "$DbPort"
-                "DB_DATABASE" = "$DbDatabase"
-                "DB_USERNAME" = "$DbUsername"
-                "DB_PASSWORD" = "$DbPassword"
-            }
+    # A Windows Job Object owns ONLY the processes launched by this supervisor.
+    # Closing its handle terminates the members, including descendants.
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+public sealed class SmartAhorroProcessJob : IDisposable {
+    [StructLayout(LayoutKind.Sequential)] struct Basic {
+        public long PerProcessUserTimeLimit, PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public UIntPtr Affinity;
+        public uint PriorityClass, SchedulingClass;
     }
-
-    @{
-        laravelPid  = if ($laravelSvc) { $laravelSvc.Process.Id } else { 0 }
-        springPid   = if ($springSvc)  { $springSvc.Process.Id }  else { 0 }
-        laravelPort = $LaravelPort
-        springPort  = $SpringPort
-    } | ConvertTo-Json | Set-Content -Path $PidFile -Encoding UTF8
-
-    Write-Host "`n[4/4] Comprobando disponibilidad de puertos..." -ForegroundColor White
-    $maxWait = [Math]::Max($LaravelTimeout, $SpringTimeout)
-    for ($s = 1; $s -le $maxWait; $s++) {
-        Start-Sleep -Seconds 1
-
-        if ($laravelSvc -and -not $laravelUp -and -not $laravelSvc.Process.HasExited) {
-            if (Test-TcpOpen -TargetHost $LaravelHost -Port $LaravelPort) {
-                $laravelUp = $true
-                Write-Host ">>> [LISTO] Laravel escuchando en http://$LaravelHost`:$LaravelPort <<<" -ForegroundColor Green
-            }
-        }
-
-        if ($springSvc -and -not $springUp -and -not $springSvc.Process.HasExited) {
-            if (Test-TcpOpen -TargetHost $SpringHost -Port $SpringPort) {
-                $springUp = $true
-                Write-Host ">>> [LISTO] Spring Boot escuchando en http://$SpringHost`:$SpringPort <<<" -ForegroundColor Magenta
-            }
-        }
-
-        $lReady = (-not $laravelSvc) -or $laravelUp -or $laravelSvc.Process.HasExited -or ($s -ge $LaravelTimeout)
-        $sReady = (-not $springSvc)  -or $springUp  -or $springSvc.Process.HasExited  -or ($s -ge $SpringTimeout)
-        if ($lReady -and $sReady) { break }
+    [StructLayout(LayoutKind.Sequential)] struct Io {
+        public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount;
+        public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
     }
-
-    Write-Host "`n============================================================" -ForegroundColor Cyan
-    Write-Host " RESUMEN DE EJECUCION - SMART AHORRO" -ForegroundColor Cyan
-    if ($laravelSvc) {
-        if ($laravelUp) { Write-Host "  * Laravel (Web)      : ACTIVO -> http://$LaravelHost`:$LaravelPort" -ForegroundColor Green }
-        else            { Write-Host "  * Laravel (Web)      : FALLO AL INICIAR (ver logs arriba)" -ForegroundColor Red }
+    [StructLayout(LayoutKind.Sequential)] struct Extended {
+        public Basic BasicLimitInformation;
+        public Io IoInfo;
+        public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
     }
-    if ($springSvc) {
-        if ($springUp)  { Write-Host "  * Spring Boot (API)  : ACTIVO -> http://$SpringHost`:$SpringPort/api/health" -ForegroundColor Green }
-        else            { Write-Host "  * Spring Boot (API)  : FALLO AL INICIAR (ver logs arriba)" -ForegroundColor Red }
-    }
-    Write-Host " Presiona Ctrl + C para detener ambos servicios de forma segura." -ForegroundColor Yellow
-    Write-Host "============================================================`n" -ForegroundColor Cyan
-
-    $lNotified = $false
-    $sNotified = $false
-    while ($true) {
-        Start-Sleep -Seconds 2
-        if ($laravelSvc -and $laravelSvc.Process.HasExited -and -not $lNotified) {
-            $lNotified = $true
-            Write-Host "`n[ALERTA] Laravel finalizo (codigo $($laravelSvc.Process.ExitCode)). Spring Boot sigue operando." -ForegroundColor Red
-        }
-        if ($springSvc -and $springSvc.Process.HasExited -and -not $sNotified) {
-            $sNotified = $true
-            Write-Host "`n[ALERTA] Spring Boot finalizo (codigo $($springSvc.Process.ExitCode)). Laravel sigue operando." -ForegroundColor Red
-        }
-        if (((-not $laravelSvc) -or $laravelSvc.Process.HasExited) -and ((-not $springSvc) -or $springSvc.Process.HasExited)) {
-            break
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+    [DllImport("kernel32.dll", SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref Extended info, uint size);
+    [DllImport("kernel32.dll", SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+    [DllImport("kernel32.dll", SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] static extern bool CloseHandle(IntPtr handle);
+    IntPtr handle;
+    public SmartAhorroProcessJob() {
+        handle=CreateJobObject(IntPtr.Zero,null);
+        if(handle==IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+        Extended e=new Extended(); e.BasicLimitInformation.LimitFlags=0x2000;
+        if(!SetInformationJobObject(handle,9,ref e,(uint)Marshal.SizeOf(typeof(Extended)))) {
+            int error=Marshal.GetLastWin32Error(); CloseHandle(handle); handle=IntPtr.Zero; throw new Win32Exception(error);
         }
     }
+    public void Add(Process p) { if(!AssignProcessToJobObject(handle,p.Handle)) throw new Win32Exception(Marshal.GetLastWin32Error()); }
+    public void Dispose() { if(handle!=IntPtr.Zero) { if(!CloseHandle(handle)) throw new Win32Exception(Marshal.GetLastWin32Error()); handle=IntPtr.Zero; } }
 }
-finally {
-    Write-Host "`n[CIERRE] Deteniendo servicios de Smart Ahorro..." -ForegroundColor Yellow
-    if ($laravelSvc) {
-        Stop-ProcessTree -TargetPid $laravelSvc.Process.Id
-        Unregister-Event -SourceIdentifier $laravelSvc.SubOut.Name -ErrorAction SilentlyContinue
-        Unregister-Event -SourceIdentifier $laravelSvc.SubErr.Name -ErrorAction SilentlyContinue
+'@
+    $Job = New-Object SmartAhorroProcessJob
+    $runId = [Guid]::NewGuid().ToString('N')
+    $RunDir = Join-Path $RuntimeDir $runId
+    New-Item -ItemType Directory -Path $RunDir | Out-Null
+    $state = @{runId=$runId; supervisorPid=$PID; startTicks=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks.ToString()}
+    $temp = Join-Path $RunDir 'active.tmp'
+    $state | ConvertTo-Json | Set-Content -LiteralPath $temp -Encoding UTF8
+    if (Test-Path -LiteralPath $ActiveFile) { Remove-Item -LiteralPath $ActiveFile -Force }
+    Move-Item -LiteralPath $temp -Destination $ActiveFile
+
+    Write-Host '[INFO] Iniciando Spring Boot...' -ForegroundColor Cyan
+    $spring = Start-Worker 'Spring'
+    Wait-Healthy 'http://127.0.0.1:8080/api/v1/health' 180 $true
+    Write-Host '[OK] Spring Boot responde correctamente.' -ForegroundColor Green
+    Assert-PortFree 8000
+    Write-Host '[INFO] Iniciando Laravel...' -ForegroundColor Cyan
+    $laravel = Start-Worker 'Laravel'
+    Wait-Healthy 'http://127.0.0.1:8000/up' 45 $false
+    Write-Host '[OK] Laravel responde correctamente.' -ForegroundColor Green
+    Write-Host 'Web: http://localhost:8000 | API: http://127.0.0.1:8080/api/v1/health' -ForegroundColor Green
+    Write-Host 'Ctrl+C o stop.bat para detener solamente esta ejecucion.'
+    while (-not (Test-StopRequested)) {
+        Show-Logs
+        Assert-Running
+        Start-Sleep -Milliseconds 700
     }
-    if ($springSvc) {
-        Stop-ProcessTree -TargetPid $springSvc.Process.Id
-        Unregister-Event -SourceIdentifier $springSvc.SubOut.Name -ErrorAction SilentlyContinue
-        Unregister-Event -SourceIdentifier $springSvc.SubErr.Name -ErrorAction SilentlyContinue
+} catch [OperationCanceledException] {
+    Write-Host '[INFO] Detencion solicitada.'
+} catch {
+    Write-Host "[ERROR] $($_.Exception.Message)" -ForegroundColor Red
+    $ExitCode = 1
+} finally {
+    if ($Job) {
+        Write-Host '[CIERRE] Finalizando los procesos propios del entorno local...' -ForegroundColor Yellow
+        try { $Job.Dispose() } catch { Write-Host '[ERROR] No se pudo cerrar el grupo de procesos.' -ForegroundColor Red; $ExitCode=1 }
     }
-    if (Test-Path $PidFile) { Remove-Item $PidFile -Force -ErrorAction SilentlyContinue }
-    Write-Host "[CIERRE] Todos los procesos fueron cerrados correctamente." -ForegroundColor Green
+    foreach ($worker in $Workers) {
+        try { if (-not $worker.WaitForExit(10000)) { $ExitCode=1; Write-Host '[ERROR] Un proceso no confirmo su cierre.' -ForegroundColor Red } } catch { $ExitCode=1 }
+        $worker.Dispose()
+    }
+    try { Show-Logs } catch { }
+    foreach ($entry in $Readers) { $entry.Reader.Dispose() }
+    if ($OwnState -and (Test-Path -LiteralPath $ActiveFile)) { Remove-Item -LiteralPath $ActiveFile -Force -ErrorAction SilentlyContinue }
+    if ($Lock) { $Lock.Dispose() }
+    if ($RunDir) { Write-Host "Logs locales: $RunDir" }
 }
+exit $ExitCode
