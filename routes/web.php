@@ -40,7 +40,7 @@ Route::get('/auth/session', function () {
 // Dashboard: utiliza la autenticación de Spring Boot.
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware('spring.auth')
-    ->name('dashboard');
+    ->name('dashboard')->block(30, 30);
 
 // Los módulos legados se conservan bloqueados durante la transición.
 Route::middleware([\App\Http\Middleware\BlockLegacyModules::class])

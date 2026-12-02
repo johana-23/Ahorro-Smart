@@ -6,20 +6,21 @@ import com.smartahorro.smart_ahorro_api.entity.Gasto;
 import com.smartahorro.smart_ahorro_api.entity.Ingreso;
 import com.smartahorro.smart_ahorro_api.entity.MetaAhorro;
 import com.smartahorro.smart_ahorro_api.entity.Perfil;
-import com.smartahorro.smart_ahorro_api.entity.PlantaAhorro;
 import com.smartahorro.smart_ahorro_api.entity.User;
 import com.smartahorro.smart_ahorro_api.repository.GastoRepository;
 import com.smartahorro.smart_ahorro_api.repository.IngresoRepository;
 import com.smartahorro.smart_ahorro_api.repository.MetaAhorroRepository;
 import com.smartahorro.smart_ahorro_api.repository.NotificacionRepository;
 import com.smartahorro.smart_ahorro_api.repository.PerfilRepository;
-import com.smartahorro.smart_ahorro_api.repository.PlantaAhorroRepository;
 import com.smartahorro.smart_ahorro_api.repository.UserRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
+import com.smartahorro.smart_ahorro_api.repository.DashboardFinanzasRepository;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -28,7 +29,9 @@ import java.util.List;
 public class DashboardService {
 
     private final PerfilRepository perfilRepository;
-    private final PlantaAhorroRepository plantaAhorroRepository;
+    private final DashboardFinanzasRepository finanzas;
+    private final SaldoDisponibleService saldoService;
+    private final AnalisisFinancieroService analisisService;
     private final MetaAhorroRepository metaAhorroRepository;
     private final IngresoRepository ingresoRepository;
     private final GastoRepository gastoRepository;
@@ -39,7 +42,9 @@ public class DashboardService {
 
     public DashboardService(
             PerfilRepository perfilRepository,
-            PlantaAhorroRepository plantaAhorroRepository,
+            DashboardFinanzasRepository finanzas,
+            SaldoDisponibleService saldoService,
+            AnalisisFinancieroService analisisService,
             MetaAhorroRepository metaAhorroRepository,
             IngresoRepository ingresoRepository,
             GastoRepository gastoRepository,
@@ -49,7 +54,9 @@ public class DashboardService {
             RecomendacionService recomendacionService) {
 
         this.perfilRepository = perfilRepository;
-        this.plantaAhorroRepository = plantaAhorroRepository;
+        this.finanzas = finanzas;
+        this.saldoService = saldoService;
+        this.analisisService = analisisService;
         this.metaAhorroRepository = metaAhorroRepository;
         this.ingresoRepository = ingresoRepository;
         this.gastoRepository = gastoRepository;
@@ -59,10 +66,12 @@ public class DashboardService {
         this.recomendacionService = recomendacionService;
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public DashboardResponse obtenerDashboard(Long usuarioId) {
 
         DashboardResponse respuesta = new DashboardResponse();
+        LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Bogota"));
+        LocalDate hoy = ahora.toLocalDate();
 
         // =====================================================
         // NOMBRE DEL USUARIO
@@ -87,49 +96,18 @@ public class DashboardService {
         DashboardResponse.PerfilDTO perfilDTO =
                 new DashboardResponse.PerfilDTO();
 
-        BigDecimal ingresosAproximados = BigDecimal.ZERO;
-        BigDecimal gastosMensuales = BigDecimal.ZERO;
-
         if (perfil != null) {
-
-            ingresosAproximados =
-                    valorSeguro(perfil.getIngresosAproximados());
-
-            gastosMensuales =
-                    valorSeguro(perfil.getGastosMensuales());
-
-            perfilDTO.setIngresosAproximados(ingresosAproximados);
-            perfilDTO.setGastosMensuales(gastosMensuales);
+            perfilDTO.setIngresosAproximados(perfil.getIngresosAproximados());
+            perfilDTO.setGastosMensuales(perfil.getGastosMensuales());
+            perfilDTO.setDineroBolsilloEstimado(perfil.getIngresosAproximados().subtract(perfil.getGastosMensuales()));
         }
-
-        // Dinero de bolsillo según el perfil.
-        BigDecimal dineroBolsillo = ingresosAproximados
-                .subtract(gastosMensuales);
-
-        // Todos los ingresos históricos del usuario.
-        BigDecimal totalIngresos = ingresoRepository
-                .findByUsuarioId(usuarioId)
-                .stream()
-                .map(Ingreso::getMonto)
-                .map(this::valorSeguro)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Todos los gastos históricos del usuario.
-        BigDecimal totalGastos = gastoRepository
-                .findByUsuarioId(usuarioId)
-                .stream()
-                .map(Gasto::getMonto)
-                .map(this::valorSeguro)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Misma fórmula del método getSaldoActualAttribute()
-        // del modelo Perfil.php de Laravel.
-        BigDecimal saldoActual = dineroBolsillo
-                .add(totalIngresos)
-                .subtract(totalGastos)
-                .setScale(2, RoundingMode.HALF_UP);
-
-        perfilDTO.setSaldoActual(saldoActual);
+        var saldo = saldoService.calcular(usuarioId, ahora);
+        perfilDTO.setSaldoActual(saldo.monto());
+        perfilDTO.setFechaReferencia(saldo.fechaReferencia());
+        BigDecimal reserva = finanzas.reserva(usuarioId);
+        perfilDTO.setAhorroReservado(reserva);
+        var analisis = analisisService.generar(usuarioId, hoy);
+        respuesta.setAnalisis(analisis);
 
         respuesta.setPerfil(perfilDTO);
 
@@ -137,7 +115,7 @@ public class DashboardService {
         // SEMÁFORO FINANCIERO
         // =====================================================
 
-        var semaforoDatos = semaforoService.calcular(usuarioId);
+        var semaforoDatos = semaforoService.calcular(usuarioId, hoy, reserva);
 
         DashboardResponse.SemaforoDTO semaforoDTO =
                 new DashboardResponse.SemaforoDTO();
@@ -148,24 +126,26 @@ public class DashboardService {
         semaforoDTO.setMensaje(
                 (String) semaforoDatos.get("mensaje"));
 
+        semaforoDTO.setInicio((String) semaforoDatos.get("inicio"));
+        semaforoDTO.setFin((String) semaforoDatos.get("fin"));
         respuesta.setSemaforo(semaforoDTO);
 
         // =====================================================
         // PLANTA DE AHORRO
         // =====================================================
 
-        // Solo consulta la planta. Si no existe, utiliza
-        // un estado predeterminado sin guardar en la base de datos.
-        PlantaAhorro planta = plantaAhorroRepository
-                .findByUsuarioId(usuarioId)
-                .orElseGet(() -> new PlantaAhorro(usuarioId, null));
-
-        DashboardResponse.PlantaDTO plantaDTO =
-                new DashboardResponse.PlantaDTO();
-
-        plantaDTO.setEmoji(planta.getEmoji());
-        plantaDTO.setEstadoPlanta(planta.getEstadoPlanta());
-        plantaDTO.setMensaje(planta.getMensaje());
+        String estado = ReglasDashboard.planta(finanzas.metasActivas(usuarioId) > 0,
+                finanzas.ultimoAporte(usuarioId, ahora).orElse(null), ahora);
+        DashboardResponse.PlantaDTO plantaDTO = new DashboardResponse.PlantaDTO();
+        plantaDTO.setEstadoPlanta(estado);
+        plantaDTO.setEmoji(switch (estado) { case "floreciendo" -> "🌱"; case "marchitandose" -> "🥀"; case "necesita_agua" -> "🍂"; default -> "🪴"; });
+        plantaDTO.setMensaje(switch (estado) {
+            case "sin_metas" -> "Crea una meta de ahorro para comenzar a cuidar tu planta.";
+            case "sin_aportes" -> "Registra tu primer aporte nuevo a una meta activa.";
+            case "floreciendo" -> "¡Tu planta está floreciendo! Sigue así.";
+            case "marchitandose" -> "Tu planta se está marchitando, hazle un aporte.";
+            default -> "Tu planta necesita agua — cuídala hoy.";
+        });
 
         respuesta.setPlanta(plantaDTO);
 
@@ -212,7 +192,7 @@ public class DashboardService {
                 new ArrayList<>();
 
         List<Ingreso> ingresos = ingresoRepository
-                .findTop5ByUsuarioIdOrderByFechaIngresoDesc(usuarioId);
+                .findTop5ByUsuarioIdAndFechaIngresoLessThanEqualOrderByFechaIngresoDescIdDesc(usuarioId, hoy);
 
         for (Ingreso ingreso : ingresos) {
 
@@ -234,7 +214,7 @@ public class DashboardService {
         }
 
         List<Gasto> gastos = gastoRepository
-                .findTop5ByUsuarioIdOrderByFechaGastoDesc(usuarioId);
+                .findTop5ByUsuarioIdAndFechaGastoLessThanEqualOrderByFechaGastoDescIdDesc(usuarioId, hoy);
 
         for (Gasto gasto : gastos) {
 
@@ -275,7 +255,7 @@ public class DashboardService {
         // =====================================================
 
         respuesta.setRecomendacion(
-                recomendacionService.generar(usuarioId)
+                recomendacionService.generar(analisis)
         );
 
         // =====================================================

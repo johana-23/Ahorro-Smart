@@ -1,10 +1,10 @@
 
 package com.smartahorro.smart_ahorro_api.service;
 
-import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.util.Map;
+
+import org.springframework.stereotype.Service;
 
 @Service
 public class RecomendacionService {
@@ -18,8 +18,10 @@ public class RecomendacionService {
 
     public String generar(Long usuarioId) {
 
-        Map<String, Object> analisis =
-                analisisFinancieroService.generar(usuarioId);
+        return generar(analisisFinancieroService.generar(usuarioId));
+    }
+
+    public String generar(Map<String,Object> analisis) {
 
         BigDecimal gastosMes = obtenerDecimal(analisis, "gastos_mes");
         BigDecimal porcentajeVariable =
@@ -39,7 +41,7 @@ public class RecomendacionService {
 
         if (porcentajeVariable.compareTo(new BigDecimal("40")) > 0) {
             return "El " + porcentajeVariable.toPlainString()
-                    + "% de tu gasto de este mes es variable (no planificado). "
+                    + "% de tu gasto de este mes es variable. "
                     + "Intenta anticipar esos gastos en tu presupuesto.";
         }
 
@@ -58,7 +60,8 @@ public class RecomendacionService {
                     + "Prioriza reducir gastos variables antes que aumentar el ahorro.";
         }
 
-        return "¡Vas bien! Considera destinar el excedente de este mes "
+        if (balanceMes.signum() == 0) return "No se registra excedente en el período. Revisa tus ingresos y gastos.";
+        return "Considera destinar parte del excedente registrado este mes "
                 + "a una de tus metas de ahorro activas.";
     }
 
