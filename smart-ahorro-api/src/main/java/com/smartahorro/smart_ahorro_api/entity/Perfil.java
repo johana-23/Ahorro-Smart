@@ -31,6 +31,20 @@ public class Perfil {
     protected Perfil() {
     }
 
+    public Perfil(Long usuarioId, BigDecimal ingresos, BigDecimal gastos) {
+        this.usuarioId = usuarioId;
+        actualizarEstimaciones(ingresos, gastos);
+    }
+
+    public void actualizarEstimaciones(BigDecimal ingresos, BigDecimal gastos) {
+        this.ingresosAproximados = ingresos.setScale(2, java.math.RoundingMode.UNNECESSARY);
+        this.gastosMensuales = gastos.setScale(2, java.math.RoundingMode.UNNECESSARY);
+    }
+
+    public BigDecimal getDineroBolsilloEstimado() {
+        return ingresosAproximados.subtract(gastosMensuales);
+    }
+
     public Long getId() {
         return id;
     }

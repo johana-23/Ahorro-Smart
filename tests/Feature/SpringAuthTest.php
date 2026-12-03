@@ -67,7 +67,7 @@ class SpringAuthTest extends TestCase
 
     public function test_legacy_module_is_blocked(): void
     {
-        $this->get('/perfil')->assertStatus(503);
+        $this->get('/ingresos')->assertStatus(503);
         Http::assertNothingSent();
     }
 }

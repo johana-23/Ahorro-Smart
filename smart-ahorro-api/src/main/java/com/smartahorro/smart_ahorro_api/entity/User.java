@@ -1,13 +1,13 @@
 package com.smartahorro.smart_ahorro_api.entity;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
-import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "users")
@@ -73,6 +73,13 @@ public class User {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public void actualizarNombre(String nombre) {
+        if (!this.name.equals(nombre)) {
+            this.name = nombre;
+            this.updatedAt = LocalDateTime.now();
+        }
     }
 
     public void changePassword(String encodedPassword) {

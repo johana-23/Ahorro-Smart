@@ -1,29 +1,30 @@
 
 package com.smartahorro.smart_ahorro_api.service;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.smartahorro.smart_ahorro_api.dto.DashboardResponse;
 import com.smartahorro.smart_ahorro_api.entity.Gasto;
 import com.smartahorro.smart_ahorro_api.entity.Ingreso;
 import com.smartahorro.smart_ahorro_api.entity.MetaAhorro;
 import com.smartahorro.smart_ahorro_api.entity.Perfil;
 import com.smartahorro.smart_ahorro_api.entity.User;
+import com.smartahorro.smart_ahorro_api.repository.DashboardFinanzasRepository;
 import com.smartahorro.smart_ahorro_api.repository.GastoRepository;
 import com.smartahorro.smart_ahorro_api.repository.IngresoRepository;
 import com.smartahorro.smart_ahorro_api.repository.MetaAhorroRepository;
 import com.smartahorro.smart_ahorro_api.repository.NotificacionRepository;
 import com.smartahorro.smart_ahorro_api.repository.PerfilRepository;
 import com.smartahorro.smart_ahorro_api.repository.UserRepository;
-import org.springframework.transaction.annotation.Transactional;
-import com.smartahorro.smart_ahorro_api.repository.DashboardFinanzasRepository;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import org.springframework.stereotype.Service;
-
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 
 @Service
 public class DashboardService {
@@ -99,7 +100,7 @@ public class DashboardService {
         if (perfil != null) {
             perfilDTO.setIngresosAproximados(perfil.getIngresosAproximados());
             perfilDTO.setGastosMensuales(perfil.getGastosMensuales());
-            perfilDTO.setDineroBolsilloEstimado(perfil.getIngresosAproximados().subtract(perfil.getGastosMensuales()));
+            perfilDTO.setDineroBolsilloEstimado(perfil.getDineroBolsilloEstimado());
         }
         var saldo = saldoService.calcular(usuarioId, ahora);
         perfilDTO.setSaldoActual(saldo.monto());
