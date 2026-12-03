@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\AuthController;
@@ -40,15 +39,18 @@ Route::get('/auth/session', function () {
 // Dashboard: utiliza la autenticación de Spring Boot.
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware('spring.auth')
-    ->name('dashboard');
+    ->name('dashboard')->block(30, 30);
+
+// Perfil: únicamente la API de Spring Boot consulta y modifica los datos.
+Route::get('/perfil', [PerfilController::class, 'edit'])
+    ->middleware('spring.auth')->name('perfil.edit')->block(60, 60);
+Route::post('/perfil', [PerfilController::class, 'update'])
+    ->middleware('spring.auth')->name('perfil.update')->block(60, 60);
 
 // Los módulos legados se conservan bloqueados durante la transición.
 Route::middleware([\App\Http\Middleware\BlockLegacyModules::class])
     ->withoutMiddleware([\Illuminate\Routing\Middleware\SubstituteBindings::class])
     ->group(function () {
-
-        Route::get('/perfil', [PerfilController::class, 'edit'])->name('perfil.edit');
-        Route::post('/perfil', [PerfilController::class, 'update'])->name('perfil.update');
 
         Route::resource('ingresos', IngresoController::class)->except(['show']);
         Route::resource('gastos', GastoController::class)->except(['show']);

@@ -75,6 +75,13 @@ public class User {
         return updatedAt;
     }
 
+    public void actualizarNombre(String nombre) {
+        if (!this.name.equals(nombre)) {
+            this.name = nombre;
+            this.updatedAt = LocalDateTime.now();
+        }
+    }
+
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
         this.updatedAt = java.time.LocalDateTime.now();

@@ -1,5 +1,17 @@
 package com.smartahorro.smart_ahorro_api.dto;
 
-public class PerfilRequest {
-    
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+
+public record PerfilRequest(
+        @NotBlank @Size(min = 4, max = 100) String nombre,
+        @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal ingresosAproximados,
+        @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal gastosMensuales) {
+    public PerfilRequest {
+        if (nombre != null) nombre = nombre.strip();
+    }
 }
