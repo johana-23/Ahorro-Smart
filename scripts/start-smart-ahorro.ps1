@@ -1,4 +1,4 @@
-$env:JDK_JAVA_OPTIONS = "--enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow"
+﻿$env:JDK_JAVA_OPTIONS = "--enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow"
 #Requires -Version 5.1
 $ErrorActionPreference = "Stop"
 
@@ -14,7 +14,7 @@ if (-not (Test-Path $RuntimeDir)) {
 function Write-Banner {
     Write-Host "============================================================" -ForegroundColor Cyan
     Write-Host "   SMART AHORRO - EJECUCION CENTRALIZADA                    " -ForegroundColor Cyan
-    Write-Host "   Laravel (PHP) + Spring Boot (Java) | Una sola terminal   " -ForegroundColor Cyan
+    Write-Host "   MySQL + Laravel (PHP) + Spring Boot (Java)               " -ForegroundColor Cyan
     Write-Host "============================================================" -ForegroundColor Cyan
 }
 
@@ -223,19 +223,55 @@ $DbPort         = [int](Resolve-Setting "DB_PORT" "3306")
 $DbDatabase     = Resolve-Setting "DB_DATABASE" "smart_ahorro_ia"
 $DbUsername     = Resolve-Setting "DB_USERNAME" "root"
 $DbPassword     = if ($cfg["DB_PASSWORD"] -and $cfg["DB_PASSWORD"] -ne "AUTO") { $cfg["DB_PASSWORD"] } elseif ($laravelEnv.ContainsKey("DB_PASSWORD")) { $laravelEnv["DB_PASSWORD"] } else { "" }
-$LaravelTimeout = [int](Resolve-Setting "LARAVEL_STARTUP_TIMEOUT" "20")
-$SpringTimeout  = [int](Resolve-Setting "SPRING_STARTUP_TIMEOUT" "60")
+$LaravelTimeout = [int](Resolve-Setting "LARAVEL_STARTUP_TIMEOUT" "45")
+$SpringTimeout  = [int](Resolve-Setting "SPRING_STARTUP_TIMEOUT" "90")
 
 Write-Host "`n[1/4] Arquitectura detectada:" -ForegroundColor White
 Write-Host "  -> Laravel     : $LaravelDir (Puerto $LaravelPort)"
 Write-Host "  -> Spring Boot : $SpringDir (Puerto $SpringPort)"
 Write-Host "  -> MySQL DB    : $DbDatabase en $DbHost`:$DbPort (Usuario: $DbUsername)"
 
+$mysqlStartedByScript = $false
+$mysqlBin      = "C:\xampp\mysql\bin\mysqld.exe"
+$mysqlClient   = "C:\xampp\mysql\bin\mysql.exe"
+$mysqlAdminBin = "C:\xampp\mysql\bin\mysqladmin.exe"
+$mysqlIni      = "C:\xampp\mysql\bin\my.ini"
+
 Write-Host "`n[2/4] Verificando MySQL..." -ForegroundColor White
 if (Test-TcpOpen -TargetHost $DbHost -Port $DbPort) {
     Write-Host "  [OK] MySQL activo en $DbHost`:$DbPort." -ForegroundColor Green
+} elseif (($DbHost -eq "127.0.0.1" -or $DbHost -eq "localhost") -and (Test-Path $mysqlBin)) {
+    Write-Host "  [INFO] MySQL apagado. Iniciando servicio de XAMPP automaticamente..." -ForegroundColor Yellow
+    Remove-Item "C:\xampp\mysql\data\aria_log.*", "C:\xampp\mysql\data\tc.log" -Force -ErrorAction SilentlyContinue
+    $mysqlArgs = if (Test-Path $mysqlIni) { "--defaults-file=`"$mysqlIni`"" } else { "" }
+    Start-Process -FilePath $mysqlBin -ArgumentList $mysqlArgs -WindowStyle Hidden
+    for ($m = 1; $m -le 20; $m++) {
+        Start-Sleep -Seconds 1
+        if (Test-TcpOpen -TargetHost $DbHost -Port $DbPort) {
+            $mysqlStartedByScript = $true
+            break
+        }
+    }
+    if ($mysqlStartedByScript) {
+        Write-Host "  [OK] MySQL iniciado correctamente en $DbHost`:$DbPort." -ForegroundColor Green
+    } else {
+        Write-Host "  [ERROR] MySQL no logro abrir el puerto $DbPort. Revisa C:\xampp\mysql\data\mysql_error.log." -ForegroundColor Red
+        exit 1
+    }
 } else {
     Write-Host "  [ADVERTENCIA] MySQL no responde en $DbHost`:$DbPort. Enciende MySQL en XAMPP." -ForegroundColor Yellow
+}
+
+$seedSql = Join-Path $RootDir "database\smart_ahorro_ia.sql"
+if ((Test-TcpOpen -TargetHost $DbHost -Port $DbPort) -and (Test-Path $mysqlClient) -and (Test-Path $seedSql)) {
+    $authArgs = if ([string]::IsNullOrEmpty($DbPassword)) { @("-h", $DbHost, "-P", "$DbPort", "-u", $DbUsername) } else { @("-h", $DbHost, "-P", "$DbPort", "-u", $DbUsername, "-p$DbPassword") }
+    $dbExists = & $mysqlClient @authArgs -N -s -e "SHOW DATABASES LIKE '$DbDatabase';" 2>$null
+    if (-not $dbExists) {
+        Write-Host "  [INFO] Creando e importando base '$DbDatabase' desde database\smart_ahorro_ia.sql..." -ForegroundColor Yellow
+        & $mysqlClient @authArgs -e "CREATE DATABASE IF NOT EXISTS ``$DbDatabase`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+        Get-Content $seedSql -Raw -Encoding UTF8 | & $mysqlClient @authArgs $DbDatabase
+        Write-Host "  [OK] Base '$DbDatabase' importada correctamente." -ForegroundColor Green
+    }
 }
 
 $laravelSvc = $null
@@ -333,7 +369,7 @@ try {
         if ($springUp)  { Write-Host "  * Spring Boot (API)  : ACTIVO -> http://$SpringHost`:$SpringPort/api/health" -ForegroundColor Green }
         else            { Write-Host "  * Spring Boot (API)  : FALLO AL INICIAR (ver logs arriba)" -ForegroundColor Red }
     }
-    Write-Host " Presiona Ctrl + C para detener ambos servicios de forma segura." -ForegroundColor Yellow
+    Write-Host " Presiona Ctrl + C para detener todos los servicios de forma segura." -ForegroundColor Yellow
     Write-Host "============================================================`n" -ForegroundColor Cyan
 
     $lNotified = $false
@@ -364,6 +400,14 @@ finally {
         Stop-ProcessTree -TargetPid $springSvc.Process.Id
         Unregister-Event -SourceIdentifier $springSvc.SubOut.Name -ErrorAction SilentlyContinue
         Unregister-Event -SourceIdentifier $springSvc.SubErr.Name -ErrorAction SilentlyContinue
+    }
+    if ($mysqlStartedByScript -and (Test-Path $mysqlAdminBin)) {
+        Write-Host "[CIERRE] Apagando MySQL de forma ordenada..." -ForegroundColor Yellow
+        if ([string]::IsNullOrEmpty($DbPassword)) {
+            & $mysqlAdminBin -u $DbUsername shutdown 2>$null
+        } else {
+            & $mysqlAdminBin -u $DbUsername "-p$DbPassword" shutdown 2>$null
+        }
     }
     if (Test-Path $PidFile) { Remove-Item $PidFile -Force -ErrorAction SilentlyContinue }
     Write-Host "[CIERRE] Todos los procesos fueron cerrados correctamente." -ForegroundColor Green
