@@ -1,0 +1,124 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class PerfilIntegrationTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.smart_ahorro_api.url' => 'http://127.0.0.1:8080', 'session.block_store' => 'array']);
+        Http::preventStrayRequests();
+    }
+
+    private function sesion(bool $expired = false): array
+    {
+        return ['spring_auth' => ['user_id' => 123, 'access_token' => 'access-prueba',
+            'refresh_token' => str_repeat('a', 43), 'expires_at' => time() + ($expired ? -1 : 500),
+            'refresh_expires_at' => time() + 3600]];
+    }
+
+    private function datos(): array
+    {
+        return ['usuarioId'=>123, 'nombreUsuario'=>'Usuario Perfil', 'email'=>'perfil@example.invalid',
+            'ingresosAproximados'=>2000000.10, 'gastosMensuales'=>1200000.05, 'dineroBolsilloEstimado'=>800000.05,
+            'saldoActual'=>550000.25, 'fechaReferencia'=>'2026-12-01'];
+    }
+
+    private function entrada(): array
+    {
+        return ['nombre'=>'Nombre actualizado', 'ingresos_aproximados'=>'2000000.10', 'gastos_mensuales'=>'1200000.05'];
+    }
+
+    private function fakePerfil(mixed $datos, int $status = 200): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/perfil'=>Http::response($datos,$status)]);
+    }
+
+    public function test_perfil_requires_session(): void
+    {
+        $this->get('/perfil')->assertRedirect(route('login'));
+        $this->post('/perfil', $this->entrada())->assertRedirect(route('login'));
+        Http::assertNothingSent();
+    }
+
+    public function test_perfil_renders_api_values_and_identity(): void
+    {
+        $this->fakePerfil($this->datos());
+        $response = $this->withSession($this->sesion())->get('/perfil')->assertOk()
+            ->assertSee('Usuario Perfil')->assertSee('perfil@example.invalid')->assertSee('800.000,05')->assertSee('550.000,25');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        Http::assertSent(fn($r) => str_ends_with($r->url(), '/perfil') && $r->method() === 'GET' && $r->hasHeader('Authorization','Bearer access-prueba'));
+    }
+
+    public function test_perfil_missing_data_is_not_zero(): void
+    {
+        $d = $this->datos();
+        foreach (['ingresosAproximados','gastosMensuales','dineroBolsilloEstimado','saldoActual','fechaReferencia'] as $k) $d[$k] = null;
+        $this->fakePerfil($d);
+        $this->withSession($this->sesion())->get('/perfil')->assertOk()->assertSee('No disponible')->assertDontSee('550.000,25');
+    }
+
+    public function test_perfil_update_sends_only_allowed_fields(): void
+    {
+        $this->fakePerfil(array_replace($this->datos(), ['nombreUsuario'=>'Nombre actualizado']));
+        $this->withSession($this->sesion())->post('/perfil', $this->entrada() + ['usuarioId'=>999,'email'=>'otro@example.invalid','saldoActual'=>1])
+            ->assertRedirect(route('perfil.edit'))->assertSessionHas('status','Perfil actualizado correctamente.');
+        Http::assertSent(fn($r) => str_ends_with($r->url(), '/perfil') && $r->method() === 'POST'
+            && $r->hasHeader('Authorization','Bearer access-prueba') && $r->data() === [
+                'nombre'=>'Nombre actualizado','ingresosAproximados'=>'2000000.10','gastosMensuales'=>'1200000.05']);
+    }
+
+    public function test_perfil_rejects_invalid_input_before_api_write(): void
+    {
+        $this->fakePerfil($this->datos());
+        $this->withSession($this->sesion())->from('/perfil')->post('/perfil', ['nombre'=>'A','ingresos_aproximados'=>'-1','gastos_mensuales'=>'10000000000'])
+            ->assertRedirect('/perfil')->assertSessionHasErrors(['nombre','ingresos_aproximados','gastos_mensuales']);
+        Http::assertNotSent(fn($r) => str_ends_with($r->url(), '/perfil'));
+    }
+
+    public function test_perfil_rejects_other_identity(): void
+    {
+        $this->fakePerfil(array_replace($this->datos(), ['usuarioId'=>999]));
+        $this->withSession($this->sesion())->get('/perfil')->assertStatus(502)->assertDontSee('perfil@example.invalid');
+    }
+
+    public function test_perfil_401_invalidates_session(): void
+    {
+        $this->fakePerfil([],401);
+        $this->withSession($this->sesion())->get('/perfil')->assertRedirect(route('login'))->assertSessionMissing('spring_auth.access_token');
+    }
+
+    public function test_perfil_refreshes_before_api(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),
+            '*/api/v1/auth/refresh'=>Http::response(['accessToken'=>'nuevo','tokenType'=>'Bearer','expiresIn'=>900,'refreshToken'=>str_repeat('b',43),'refreshExpiresIn'=>604800]),
+            '*/api/v1/perfil'=>Http::response($this->datos())]);
+        $this->withSession($this->sesion(true))->get('/perfil')->assertOk()->assertSessionHas('spring_auth.access_token','nuevo');
+        Http::assertSent(fn($r)=>str_ends_with($r->url(),'/perfil') && $r->hasHeader('Authorization','Bearer nuevo'));
+        $this->assertSame(60, app('router')->getRoutes()->getByName('perfil.edit')->locksFor());
+        $this->assertSame(60, app('router')->getRoutes()->getByName('perfil.update')->locksFor());
+    }
+
+    public function test_perfil_api_validation_error_does_not_report_success(): void
+    {
+        $this->fakePerfil([],400);
+        $this->withSession($this->sesion())->post('/perfil',$this->entrada())->assertRedirect(route('perfil.edit'))
+            ->assertSessionHasErrors('perfil')->assertSessionMissing('status');
+    }
+
+    public function test_perfil_handles_connection_failure(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/perfil'=>Http::failedConnection()]);
+        $this->withSession($this->sesion())->post('/perfil',$this->entrada())->assertStatus(503)->assertSee('No fue posible confirmar');
+    }
+
+    public function test_other_modules_remain_blocked(): void
+    {
+        $this->get('/ingresos')->assertStatus(503);
+        Http::assertNothingSent();
+    }
+}

@@ -33,11 +33,10 @@
         <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">
           <i class="fa-solid fa-house"></i> Dashboard
         </a>
-        {{-- Módulos bloqueados por BlockLegacyModules hasta completar su migración. --}}
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-regular fa-user" aria-hidden="true"></i> Mi Perfil (en migración)
+        <a href="{{ route('perfil.edit') }}" class="{{ request()->routeIs('perfil.*') ? 'active' : '' }}">
+          <i class="fa-regular fa-user" aria-hidden="true"></i> Mi Perfil
         </a>
+        {{-- Módulos bloqueados por BlockLegacyModules hasta completar su migración. --}}
         <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
           title="Módulo temporalmente en migración">
           <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos (en migración)

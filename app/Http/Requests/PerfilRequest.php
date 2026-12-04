@@ -8,26 +8,28 @@ class PerfilRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return true; // La ruta exige la identidad validada por spring.auth.
     }
 
     public function rules(): array
     {
+        $importe = ['required', 'numeric', 'regex:/\A[0-9]{1,10}(?:\.[0-9]{1,2})?\z/', 'min:0', 'max:9999999999.99'];
         return [
-            'ingresos_aproximados' => ['required', 'numeric', 'min:0'],
-            'gastos_mensuales' => ['required', 'numeric', 'min:0'],
-
+            'nombre' => ['required', 'string', 'min:4', 'max:100'],
+            'ingresos_aproximados' => $importe,
+            'gastos_mensuales' => $importe,
         ];
     }
 
     public function messages(): array
     {
         return [
-            'ingresos_aproximados.required' => 'Ingresa tus ingresos aproximados.',
-            'ingresos_aproximados.numeric' => 'Los ingresos deben ser un número.',
-            'gastos_mensuales.required' => 'Ingresa tus gastos mensuales aproximados.',
-            'gastos_mensuales.numeric' => 'Los gastos deben ser un número.',
-
+            'nombre.required' => 'Ingresa tu nombre completo.',
+            'nombre.string' => 'El nombre debe ser texto.',
+            'nombre.min' => 'El nombre debe tener al menos 4 caracteres.',
+            'nombre.max' => 'El nombre debe tener máximo 100 caracteres.',
+            'ingresos_aproximados.*' => 'Ingresa un importe de ingresos entre 0 y 9.999.999.999,99 COP, con máximo dos decimales.',
+            'gastos_mensuales.*' => 'Ingresa un importe de gastos entre 0 y 9.999.999.999,99 COP, con máximo dos decimales.',
         ];
     }
 }
