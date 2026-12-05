@@ -2,47 +2,136 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Gasto;
-use App\Models\Ingreso;
-use App\Models\MetaAhorro;
-use App\Models\Notificacion;
-use App\Models\PlantaAhorro;
-use App\Services\AnalisisFinancieroService;
-use App\Services\RecomendacionService;
-use App\Services\SemaforoFinancieroService;
-use Illuminate\Support\Facades\Auth;
+use App\Services\Api\SpringBootApiClient;
+use Illuminate\Http\Request;
+use Illuminate\Support\Fluent;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class DashboardController extends Controller
 {
-    public function index(
-        SemaforoFinancieroService $semaforoService,
-        RecomendacionService $recomendacionService
-    ) {
-        $user = Auth::user();
+    public function index(Request $request, SpringBootApiClient $apiClient)
+    {
+        $token = $request->session()->get('spring_auth.access_token');
+        if (!is_string($token) || $token === '') {
+            return $this->invalidSession($request);
+        }
+        try {
+            $response = $apiClient->get('/api/v1/dashboard', $token);
+        } catch (RuntimeException $e) {
+            Log::warning('Dashboard: API no disponible', ['exception' => get_class($e)]);
+            return $this->error(503, 'El servicio financiero no está disponible. Intenta nuevamente.');
+        }
+        if ($response->status() === 401) {
+            return $this->invalidSession($request);
+        }
+        if ($response->status() === 403) {
+            return $this->error(403, 'No tienes permiso para consultar el Dashboard.');
+        }
+        if ($response->status() === 429) {
+            return $this->error(429, 'Demasiadas solicitudes. Intenta más tarde.');
+        }
+        if ($response->status() !== 200) {
+            Log::warning('Dashboard: respuesta HTTP inesperada', ['status' => $response->status()]);
+            return $this->error(502, 'No fue posible obtener la información financiera.');
+        }
+        try {
+            $data = $this->adaptar($response->json());
+        } catch (RuntimeException $e) {
+            Log::warning('Dashboard: contrato de respuesta inválido');
+            return $this->error(502, 'La información financiera recibida no es válida.');
+        }
+        return response()->view('dashboard.index', $data)->header('Cache-Control', 'no-store');
+    }
 
-        $planta = PlantaAhorro::firstOrCreate(
-            ['usuario_idusuario' => $user->id],
-            ['fecha_ultima_actividad' => now()]
-        );
+    private function invalidSession(Request $request)
+    {
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        return redirect()->route('login')->withErrors(['email' => 'Tu sesión expiró o no es válida.'])->header('Cache-Control', 'no-store');
+    }
 
-        $movimientos = collect()
-            ->concat(Ingreso::where('usuario_idusuario', $user->id)->latest('fecha_ingreso')->take(5)->get()
-                ->map(fn ($i) => ['tipo' => 'Ingreso', 'descripcion' => $i->descripcion, 'monto' => $i->monto, 'fecha' => $i->fecha_ingreso]))
-            ->concat(Gasto::where('usuario_idusuario', $user->id)->latest('fecha_gasto')->take(5)->get()
-                ->map(fn ($g) => ['tipo' => 'Gasto', 'descripcion' => $g->descripcion, 'monto' => $g->monto, 'fecha' => $g->fecha_gasto]))
-            ->sortByDesc('fecha')
-            ->take(5);
+    private function error(int $status, string $mensaje)
+    {
+        return response()->view('dashboard.error', ['mensaje' => $mensaje], $status)->header('Cache-Control', 'no-store');
+    }
 
-        return view('dashboard.index', [
-            'perfil' => $user->perfil,
-            'semaforo' => $semaforoService->calcular($user),
-            'planta' => $planta,
-            'metas' => MetaAhorro::where('usuario_idusuario', $user->id)
-                ->where('estado_meta', 'en_progreso')->orderByDesc('idmeta_ahorro')->take(3)->get(),
-            'movimientos' => $movimientos,
-            'recomendacion' => $recomendacionService->generar($user),
-            'notificacionesNuevas' => Notificacion::where('usuario_idusuario', $user->id)
-                ->where('estado', 'no_leida')->count(),
-        ]);
+    /** Adaptación de presentación: no se utilizan modelos Eloquent ni cálculos financieros. */
+    private function adaptar(mixed $data): array
+    {
+        if (!is_array($data)) throw new RuntimeException('Contrato inválido');
+        $perfil = $this->objeto($data, 'perfil');
+        $semaforo = $this->objeto($data, 'semaforo');
+        $planta = $this->objeto($data, 'planta');
+        $analisis = $this->objeto($data, 'analisis');
+        $color = $this->texto($semaforo, 'color');
+        $estado = $this->texto($planta, 'estadoPlanta');
+        if (!in_array($color, ['verde','amarillo','rojo','indeterminado'], true) ||
+            !in_array($estado, ['sin_metas','sin_aportes','floreciendo','marchitandose','necesita_agua'], true)) {
+            throw new RuntimeException('Estado inválido');
+        }
+        $metas = collect($this->lista($data, 'metas'))->map(function ($meta) {
+            if (!is_array($meta) || ($meta['estadoMeta'] ?? null) !== 'en_progreso') throw new RuntimeException('Meta inválida');
+            return new Fluent([
+                'nombre_meta' => $this->texto($meta, 'nombreMeta'),
+                'monto_actual' => $this->numero($meta, 'montoActual'),
+                'monto_objetivo' => $this->numero($meta, 'montoObjetivo'),
+                'progreso' => $this->numero($meta, 'progreso'),
+            ]);
+        });
+        $movimientos = collect($this->lista($data, 'movimientos'))->map(function ($m) {
+            if (!is_array($m) || !in_array($m['tipo'] ?? null, ['Ingreso','Gasto'], true)) throw new RuntimeException('Movimiento inválido');
+            if (isset($m['descripcion']) && !is_string($m['descripcion'])) throw new RuntimeException('Descripción inválida');
+            return ['tipo' => $m['tipo'], 'descripcion' => $m['descripcion'] ?? '', 'monto' => $this->numero($m, 'monto'), 'fecha' => $this->fecha($m, 'fecha')];
+        });
+        $notificaciones = $data['notificacionesNuevas'] ?? null;
+        if (!is_int($notificaciones) || $notificaciones < 0) throw new RuntimeException('Notificaciones inválidas');
+        return [
+            'nombreUsuario' => $this->texto($data, 'nombreUsuario'),
+            'perfil' => new Fluent([
+                'ingresos_aproximados' => $this->numero($perfil, 'ingresosAproximados', true),
+                'gastos_mensuales' => $this->numero($perfil, 'gastosMensuales', true),
+                'dinero_bolsillo_estimado' => $this->numero($perfil, 'dineroBolsilloEstimado', true),
+                'saldo_actual' => $this->numero($perfil, 'saldoActual', true),
+                'fecha_referencia' => $this->fecha($perfil, 'fechaReferencia', true),
+                'ahorro_reservado' => $this->numero($perfil, 'ahorroReservado'),
+            ]),
+            'semaforo' => ['color' => $color, 'mensaje' => $this->texto($semaforo, 'mensaje'), 'inicio' => $this->fecha($semaforo, 'inicio'), 'fin' => $this->fecha($semaforo, 'fin')],
+            'planta' => new Fluent(['emoji' => $this->texto($planta, 'emoji'), 'estado_planta' => $estado, 'mensaje' => $this->texto($planta, 'mensaje')]),
+            'analisis' => ['inicio' => $this->fecha($analisis, 'inicio'), 'fin' => $this->fecha($analisis, 'fin'), 'ingresos' => $this->numero($analisis, 'ingresos_mes'), 'gastos' => $this->numero($analisis, 'gastos_mes'), 'balance' => $this->numero($analisis, 'balance_mes')],
+            'metas' => $metas, 'movimientos' => $movimientos,
+            'recomendacion' => $this->texto($data, 'recomendacion'), 'notificacionesNuevas' => $notificaciones,
+        ];
+    }
+    private function objeto(array $a, string $k): array
+    {
+        if (!isset($a[$k]) || !is_array($a[$k])) throw new RuntimeException('Objeto inválido');
+        return $a[$k];
+    }
+    private function lista(array $a, string $k): array
+    {
+        $v = $this->objeto($a, $k);
+        if (!array_is_list($v)) throw new RuntimeException('Lista inválida');
+        return $v;
+    }
+    private function texto(array $a, string $k): string
+    {
+        if (!is_string($a[$k] ?? null) || trim($a[$k]) === '') throw new RuntimeException('Texto inválido');
+        return $a[$k];
+    }
+    private function numero(array $a, string $k, bool $nullable = false): int|float|string|null
+    {
+        if (!array_key_exists($k, $a)) throw new RuntimeException('Importe ausente');
+        $v = $a[$k];
+        if ($nullable && $v === null) return null;
+        if (!is_numeric($v) || !is_finite((float) $v)) throw new RuntimeException('Importe inválido');
+        return $v;
+    }
+    private function fecha(array $a, string $k, bool $nullable = false): ?string
+    {
+        if ($nullable && array_key_exists($k, $a) && $a[$k] === null) return null;
+        $v = $this->texto($a, $k);
+        if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $v, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) throw new RuntimeException('Fecha inválida');
+        return $v;
     }
 }
