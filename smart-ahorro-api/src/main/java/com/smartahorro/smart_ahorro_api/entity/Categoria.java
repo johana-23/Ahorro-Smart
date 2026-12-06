@@ -1,4 +1,3 @@
-
 package com.smartahorro.smart_ahorro_api.entity;
 
 import jakarta.persistence.*;
@@ -12,10 +11,10 @@ public class Categoria {
     @Column(name = "idcategoria")
     private Long id;
 
-    @Column(name = "nombre_categoria")
+    @Column(name = "nombre_categoria", length = 50, nullable = false)
     private String nombreCategoria;
 
-    @Column(name = "descripcion")
+    @Column(name = "descripcion", length = 200)
     private String descripcion;
 
     protected Categoria() {

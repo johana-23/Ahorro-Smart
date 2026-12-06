@@ -2,6 +2,8 @@ package com.smartahorro.smart_ahorro_api.entity;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import jakarta.persistence.Convert;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,16 +21,20 @@ public class Gasto {
     @Column(name = "idgasto")
     private Long id;
 
-    @Column(name = "descripcion")
+    @Column(name = "descripcion", length = 200)
     private String descripcion;
 
-    @Column(name = "monto", precision = 12, scale = 2)
+    @Column(name = "monto", precision = 12, scale = 2, nullable = false)
     private BigDecimal monto;
 
-    @Column(name = "fecha_gasto")
+    @Column(name = "fecha_gasto", nullable = false)
     private LocalDate fechaGasto;
 
-    @Column(name = "tipo_gasto")
+    @Convert(converter = HoraMovimientoConverter.class)
+    @Column(name = "hora_gasto", columnDefinition = "TIME(6)")
+    private LocalTime horaGasto;
+
+    @Column(name = "tipo_gasto", nullable = false)
     private String tipoGasto;
 
     @Column(name = "usuario_idusuario", nullable = false)
@@ -67,4 +73,20 @@ public class Gasto {
     public Long getCategoriaId() {
         return categoriaId;
     }
+
+    public Gasto(Long usuarioId, BigDecimal monto, LocalDate fecha, LocalTime hora, String descripcion, String tipo, Long categoria) {
+        this.usuarioId = usuarioId;
+        actualizar(monto, fecha, hora, descripcion, tipo, categoria);
+    }
+
+    public void actualizar(BigDecimal monto, LocalDate fecha, LocalTime hora, String descripcion, String tipo, Long categoria) {
+        this.monto = monto;
+        this.fechaGasto = fecha;
+        this.horaGasto = hora;
+        this.descripcion = descripcion;
+        this.tipoGasto = tipo;
+        this.categoriaId = categoria;
+    }
+    public LocalTime getHoraGasto() { return horaGasto; }
+    public void aclararHora(LocalTime hora) { this.horaGasto = hora; }
 }

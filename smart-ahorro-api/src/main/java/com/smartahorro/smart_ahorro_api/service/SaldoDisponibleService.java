@@ -39,7 +39,7 @@ public class SaldoDisponibleService {
         // Compatibilidad histórica: no inventar una hora para los saldos anteriores.
         LocalDate desde = inicial.fecha().plusDays(1);
         if (desde.isAfter(hoy)) return new Resultado(inicial.monto(), inicial.fecha());
-        return new Resultado(ReglasDashboard.saldo(inicial.monto(), finanzas.ingresos(usuarioId, desde, hoy),
-                finanzas.gastos(usuarioId, desde, hoy), finanzas.efectoAportes(usuarioId, desde.atStartOfDay(), ahora)), inicial.fecha());
+        return new Resultado(ReglasDashboard.saldo(inicial.monto(), finanzas.ingresosPosteriores(usuarioId, desde.atStartOfDay().minusNanos(1000), ahora),
+                finanzas.gastosPosteriores(usuarioId, desde.atStartOfDay().minusNanos(1000), ahora), finanzas.efectoAportes(usuarioId, desde.atStartOfDay(), ahora)), inicial.fecha());
     }
 }

@@ -158,7 +158,7 @@ class SaldoInicialIntegrationTest extends TestCase
         foreach (['edit', 'registrar', 'ajustar'] as $ruta) {
             $this->assertSame(90, app('router')->getRoutes()->getByName('perfil.saldo.'.$ruta)->locksFor());
         }
-        $this->get('/ingresos')->assertStatus(503);
+        $this->get('/metas')->assertStatus(503);
         Http::assertNothingSent();
     }
 }

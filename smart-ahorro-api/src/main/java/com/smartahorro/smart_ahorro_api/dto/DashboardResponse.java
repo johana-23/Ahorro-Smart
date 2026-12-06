@@ -244,6 +244,9 @@ public class DashboardResponse {
         private String descripcion;
         private BigDecimal monto;
         private String fecha;
+        private java.time.LocalTime hora;
+        public java.time.LocalTime getHora() { return hora; }
+        public void setHora(java.time.LocalTime hora) { this.hora=hora; }
 
         public String getTipo() {
             return tipo;

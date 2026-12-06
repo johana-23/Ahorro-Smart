@@ -42,6 +42,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status).header("Cache-Control", "no-store").body(response);
     }
 
+    @ExceptionHandler(MovimientoException.class)
+    public ResponseEntity<ApiErrorResponse> handleMovimiento(MovimientoException exception, HttpServletRequest request) {
+        return buildResponse(exception.status(), exception.codigo(), exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTipoInvalido(Exception exception, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Parámetro inválido", request);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidation(
             MethodArgumentNotValidException exception,

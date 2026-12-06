@@ -125,7 +125,7 @@ class DashboardIntegrationTest extends TestCase
     }
     public function test_other_module_remains_blocked(): void
     {
-        $this->get('/ingresos')->assertStatus(503);
+        $this->get('/metas')->assertStatus(503);
         Http::assertNothingSent();
     }
 }

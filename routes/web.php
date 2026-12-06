@@ -5,6 +5,7 @@ use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\SaldoInicialController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IngresoController;
+use App\Http\Controllers\MovimientoController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\MetaAhorroController;
 use App\Http\Controllers\NotificacionController;
@@ -55,13 +56,23 @@ Route::middleware('spring.auth')->prefix('perfil/saldo-inicial')->name('perfil.s
     Route::post('/ajustes', [SaldoInicialController::class, 'ajustar'])->name('ajustar')->block(90, 90);
 });
 
+// Movimientos: las rutas web solo consumen Spring Boot, con bloqueo de sesión.
+Route::middleware('spring.auth')->group(function () {
+    Route::get('/movimientos', [MovimientoController::class, 'index'])->name('movimientos.index')->block(90, 90);
+    foreach (['ingresos' => IngresoController::class, 'gastos' => GastoController::class] as $modulo => $controller) {
+        Route::get('/'.$modulo, [$controller, 'index'])->name($modulo.'.index')->block(90, 90);
+        Route::get('/'.$modulo.'/create', [$controller, 'create'])->name($modulo.'.create')->block(90, 90);
+        Route::post('/'.$modulo, [$controller, 'store'])->name($modulo.'.store')->block(90, 90);
+        Route::get('/'.$modulo.'/{id}/edit', [$controller, 'edit'])->where('id', '[0-9]{1,10}')->name($modulo.'.edit')->block(90, 90);
+        Route::put('/'.$modulo.'/{id}', [$controller, 'update'])->where('id', '[0-9]{1,10}')->name($modulo.'.update')->block(90, 90);
+        Route::delete('/'.$modulo.'/{id}', [$controller, 'destroy'])->where('id', '[0-9]{1,10}')->name($modulo.'.destroy')->block(90, 90);
+    }
+});
+
 // Los módulos legados se conservan bloqueados durante la transición.
 Route::middleware([\App\Http\Middleware\BlockLegacyModules::class])
     ->withoutMiddleware([\Illuminate\Routing\Middleware\SubstituteBindings::class])
     ->group(function () {
-
-        Route::resource('ingresos', IngresoController::class)->except(['show']);
-        Route::resource('gastos', GastoController::class)->except(['show']);
 
         Route::resource('metas', MetaAhorroController::class)->except(['edit', 'update']);
         Route::post('/metas/{meta}/aportar', [MetaAhorroController::class, 'aportar'])->name('metas.aportar');
