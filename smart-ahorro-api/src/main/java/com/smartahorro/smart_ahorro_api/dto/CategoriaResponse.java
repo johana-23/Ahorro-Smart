@@ -1,5 +1,2 @@
 package com.smartahorro.smart_ahorro_api.dto;
-
-public class CategoriaResponse {
-    
-}
+public record CategoriaResponse(Long id, String nombreCategoria, String descripcion) {}

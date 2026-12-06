@@ -1,29 +1,26 @@
 <?php
-
 namespace App\Http\Controllers;
-
-use App\Models\Gasto;
-use App\Models\Ingreso;
+use App\Services\Api\MovimientoApiException;
+use App\Services\Api\MovimientoApiService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class MovimientoController extends Controller
 {
+    public function __construct(private readonly MovimientoApiService $api) {}
     public function index(Request $request)
     {
         $tab = $request->query('tab') === 'gastos' ? 'gastos' : 'ingresos';
-
-        $ingresos = Ingreso::where('usuario_idusuario', Auth::id())
-            ->orderByDesc('fecha_ingreso')
-            ->paginate(10, ['*'], 'ingresos_page')
-            ->appends(['tab' => 'ingresos']);
-
-        $gastos = Gasto::where('usuario_idusuario', Auth::id())
-            ->with('categoria')
-            ->orderByDesc('fecha_gasto')
-            ->paginate(10, ['*'], 'gastos_page')
-            ->appends(['tab' => 'gastos']);
-
-        return view('movimientos.index', compact('ingresos', 'gastos', 'tab'));
+        try {
+            $saldo = $this->api->saldo($request);
+            $movimientos = $this->api->listar($request, $tab);
+            return response()->view('movimientos.index', ['tab'=>$tab, 'movimientos'=>$movimientos,
+                'saldo'=>$saldo, 'nombreUsuario'=>$saldo['nombreUsuario']])->header('Cache-Control','no-store');
+        } catch (MovimientoApiException $e) {
+            if ($e->status === 401) {
+                $request->session()->invalidate(); $request->session()->regenerateToken();
+                return redirect()->route('login')->withErrors(['email'=>$e->getMessage()])->header('Cache-Control','no-store');
+            }
+            return response()->view('movimientos.error',['mensaje'=>$e->getMessage(),'tipo'=>$tab],$e->status)->header('Cache-Control','no-store');
+        }
     }
 }

@@ -1,10 +1,8 @@
-
 package com.smartahorro.smart_ahorro_api.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -71,7 +69,7 @@ public class DashboardService {
     public DashboardResponse obtenerDashboard(Long usuarioId) {
 
         DashboardResponse respuesta = new DashboardResponse();
-        LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Bogota"));
+        LocalDateTime ahora = MovimientoFinancieroService.ahora();
         LocalDate hoy = ahora.toLocalDate();
 
         // =====================================================
@@ -107,7 +105,7 @@ public class DashboardService {
         perfilDTO.setFechaReferencia(saldo.fechaReferencia());
         BigDecimal reserva = finanzas.reserva(usuarioId);
         perfilDTO.setAhorroReservado(reserva);
-        var analisis = analisisService.generar(usuarioId, hoy);
+        var analisis = analisisService.generar(usuarioId, ahora);
         respuesta.setAnalisis(analisis);
 
         respuesta.setPerfil(perfilDTO);
@@ -193,7 +191,7 @@ public class DashboardService {
                 new ArrayList<>();
 
         List<Ingreso> ingresos = ingresoRepository
-                .findTop5ByUsuarioIdAndFechaIngresoLessThanEqualOrderByFechaIngresoDescIdDesc(usuarioId, hoy);
+                .recientes(usuarioId, ahora);
 
         for (Ingreso ingreso : ingresos) {
 
@@ -201,6 +199,7 @@ public class DashboardService {
                     new DashboardResponse.MovimientoDTO();
 
             dto.setTipo("Ingreso");
+            dto.setHora(ingreso.getHoraIngreso());
             dto.setDescripcion(ingreso.getDescripcion());
 
             dto.setMonto(valorSeguro(ingreso.getMonto()));
@@ -215,7 +214,7 @@ public class DashboardService {
         }
 
         List<Gasto> gastos = gastoRepository
-                .findTop5ByUsuarioIdAndFechaGastoLessThanEqualOrderByFechaGastoDescIdDesc(usuarioId, hoy);
+                .recientes(usuarioId, ahora);
 
         for (Gasto gasto : gastos) {
 
@@ -223,6 +222,7 @@ public class DashboardService {
                     new DashboardResponse.MovimientoDTO();
 
             dto.setTipo("Gasto");
+            dto.setHora(gasto.getHoraGasto());
             dto.setDescripcion(gasto.getDescripcion());
 
             dto.setMonto(valorSeguro(gasto.getMonto()));
@@ -242,7 +242,7 @@ public class DashboardService {
                 Comparator.comparing(
                         DashboardResponse.MovimientoDTO::getFecha,
                         Comparator.reverseOrder()
-                )
+                ).thenComparing(DashboardResponse.MovimientoDTO::getHora, Comparator.nullsLast(Comparator.reverseOrder()))
         );
 
         respuesta.setMovimientos(

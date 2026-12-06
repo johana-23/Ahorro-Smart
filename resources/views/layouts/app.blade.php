@@ -36,11 +36,11 @@
         <a href="{{ route('perfil.edit') }}" class="{{ request()->routeIs('perfil.*') ? 'active' : '' }}">
           <i class="fa-regular fa-user" aria-hidden="true"></i> Mi Perfil
         </a>
-        {{-- Módulos bloqueados por BlockLegacyModules hasta completar su migración. --}}
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos (en migración)
+        <a href="{{ route('movimientos.index') }}"
+          class="{{ request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*') ? 'active' : '' }}">
+          <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos
         </a>
+        {{-- Módulos bloqueados por BlockLegacyModules hasta completar su migración. --}}
         <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
           title="Módulo temporalmente en migración">
           <i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas de ahorro (en migración)

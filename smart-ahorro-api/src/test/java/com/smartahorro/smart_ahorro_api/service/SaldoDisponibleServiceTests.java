@@ -12,13 +12,13 @@ class SaldoDisponibleServiceTests {
     private final LocalDate corte=LocalDate.of(2026,11,1), hoy=corte.plusDays(10);
     @Test void calculaConCorteYSaldoVigente() {
         when(repo.saldoInicial(1)).thenReturn(Optional.of(new DashboardFinanzasRepository.SaldoInicial(new BigDecimal("500.00"),corte,null)));
-        when(repo.ingresos(1,corte.plusDays(1),hoy)).thenReturn(new BigDecimal("300"));
-        when(repo.gastos(1,corte.plusDays(1),hoy)).thenReturn(new BigDecimal("100"));
+        when(repo.ingresosPosteriores(1,corte.plusDays(1).atStartOfDay().minusNanos(1000),hoy.atTime(12,0))).thenReturn(new BigDecimal("300"));
+        when(repo.gastosPosteriores(1,corte.plusDays(1).atStartOfDay().minusNanos(1000),hoy.atTime(12,0))).thenReturn(new BigDecimal("100"));
         when(repo.efectoAportes(1,corte.plusDays(1).atStartOfDay(),hoy.atTime(12,0))).thenReturn(new BigDecimal("-150"));
         assertEquals(new BigDecimal("550.00"),service.calcular(1,hoy.atTime(12,0)).monto());
         verify(repo).saldoInicial(1);
-        verify(repo).ingresos(1,corte.plusDays(1),hoy);
-        verify(repo).gastos(1,corte.plusDays(1),hoy);
+        verify(repo).ingresosPosteriores(1,corte.plusDays(1).atStartOfDay().minusNanos(1000),hoy.atTime(12,0));
+        verify(repo).gastosPosteriores(1,corte.plusDays(1).atStartOfDay().minusNanos(1000),hoy.atTime(12,0));
         verify(repo).efectoAportes(1,corte.plusDays(1).atStartOfDay(),hoy.atTime(12,0));
         verifyNoMoreInteractions(repo);
     }

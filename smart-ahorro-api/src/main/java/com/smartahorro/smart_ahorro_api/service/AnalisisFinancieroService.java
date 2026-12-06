@@ -3,10 +3,11 @@ package com.smartahorro.smart_ahorro_api.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -34,10 +35,16 @@ public class AnalisisFinancieroService {
 
     public Map<String, Object> generar(Long usuarioId) {
 
-        return generar(usuarioId, LocalDate.now(java.time.ZoneId.of("America/Bogota")));
+        return generar(usuarioId, MovimientoFinancieroService.ahora());
     }
 
     public Map<String, Object> generar(Long usuarioId, LocalDate hoy) {
+        LocalDateTime ahora=MovimientoFinancieroService.ahora();
+        return generar(usuarioId, hoy.equals(ahora.toLocalDate()) ? ahora : hoy.atTime(LocalTime.MAX));
+    }
+
+    public Map<String,Object> generar(Long usuarioId, LocalDateTime ahora) {
+        LocalDate hoy=ahora.toLocalDate();
         LocalDate inicioMes = hoy.withDayOfMonth(1);
 
         // ==========================
@@ -48,6 +55,7 @@ public class AnalisisFinancieroService {
                 .findByUsuarioIdAndFechaIngresoBetween(
                         usuarioId, inicioMes, hoy)
                 .stream()
+                .filter(i -> efectivo(i.getFechaIngreso(),i.getHoraIngreso(),ahora))
                 .map(i -> i.getMonto() != null
                         ? i.getMonto()
                         : BigDecimal.ZERO)
@@ -59,7 +67,7 @@ public class AnalisisFinancieroService {
 
         List<Gasto> gastos = gastoRepository
                 .findByUsuarioIdAndFechaGastoBetween(
-                        usuarioId, inicioMes, hoy);
+                        usuarioId, inicioMes, hoy).stream().filter(g->efectivo(g.getFechaGasto(),g.getHoraGasto(),ahora)).toList();
 
         BigDecimal gastosMes = sumar(gastos);
 
@@ -101,27 +109,16 @@ public class AnalisisFinancieroService {
         String categoriaTop = null;
         BigDecimal categoriaTopMonto = null;
 
-        List<GastoRepository.CategoriaGastoResumen> categorias =
-                gastoRepository.obtenerTotalesPorCategoria(
-                        usuarioId, inicioMes, hoy);
-
-        if (!categorias.isEmpty()) {
-
-            GastoRepository.CategoriaGastoResumen primera =
-                    categorias.get(0);
-
-            categoriaTopMonto = primera.getTotal();
-
-            if (primera.getCategoriaId() != null) {
-
-                Optional<Categoria> categoria =
-                        categoriaRepository.findById(
-                                primera.getCategoriaId());
-
-                categoriaTop = categoria
-                        .map(Categoria::getNombreCategoria)
-                        .orElse(null);
-            }
+        // Agrupar el mismo conjunto de gastos ya filtrado por instante efectivo.
+        Map<Long,BigDecimal> porCategoria=new HashMap<>();
+        for(Gasto g:gastos) porCategoria.merge(g.getCategoriaId(),g.getMonto(),BigDecimal::add);
+        var top=porCategoria.entrySet().stream().sorted(
+                Map.Entry.<Long,BigDecimal>comparingByValue().reversed()
+                .thenComparing(Map.Entry::getKey,java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .findFirst().orElse(null);
+        if(top!=null) {
+            categoriaTopMonto=top.getValue();
+            categoriaTop=top.getKey()==null?"Sin clasificar":categoriaRepository.findById(top.getKey()).map(Categoria::getNombreCategoria).orElse("Sin clasificar");
         }
 
         // ==========================
@@ -142,6 +139,10 @@ public class AnalisisFinancieroService {
         resultado.put("categoria_top_monto", categoriaTopMonto);
 
         return resultado;
+    }
+
+    private boolean efectivo(LocalDate fecha, LocalTime hora, LocalDateTime ahora) {
+        return hora==null || !fecha.atTime(hora).isAfter(ahora);
     }
 
     /**

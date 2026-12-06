@@ -59,19 +59,23 @@ class DashboardController extends Controller
     /** Adaptación de presentación: no se utilizan modelos Eloquent ni cálculos financieros. */
     private function adaptar(mixed $data): array
     {
-        if (!is_array($data)) throw new RuntimeException('Contrato inválido');
+        if (!is_array($data))
+            throw new RuntimeException('Contrato inválido');
         $perfil = $this->objeto($data, 'perfil');
         $semaforo = $this->objeto($data, 'semaforo');
         $planta = $this->objeto($data, 'planta');
         $analisis = $this->objeto($data, 'analisis');
         $color = $this->texto($semaforo, 'color');
         $estado = $this->texto($planta, 'estadoPlanta');
-        if (!in_array($color, ['verde','amarillo','rojo','indeterminado'], true) ||
-            !in_array($estado, ['sin_metas','sin_aportes','floreciendo','marchitandose','necesita_agua'], true)) {
+        if (
+            !in_array($color, ['verde', 'amarillo', 'rojo', 'indeterminado'], true) ||
+            !in_array($estado, ['sin_metas', 'sin_aportes', 'floreciendo', 'marchitandose', 'necesita_agua'], true)
+        ) {
             throw new RuntimeException('Estado inválido');
         }
         $metas = collect($this->lista($data, 'metas'))->map(function ($meta) {
-            if (!is_array($meta) || ($meta['estadoMeta'] ?? null) !== 'en_progreso') throw new RuntimeException('Meta inválida');
+            if (!is_array($meta) || ($meta['estadoMeta'] ?? null) !== 'en_progreso')
+                throw new RuntimeException('Meta inválida');
             return new Fluent([
                 'nombre_meta' => $this->texto($meta, 'nombreMeta'),
                 'monto_actual' => $this->numero($meta, 'montoActual'),
@@ -80,12 +84,18 @@ class DashboardController extends Controller
             ]);
         });
         $movimientos = collect($this->lista($data, 'movimientos'))->map(function ($m) {
-            if (!is_array($m) || !in_array($m['tipo'] ?? null, ['Ingreso','Gasto'], true)) throw new RuntimeException('Movimiento inválido');
-            if (isset($m['descripcion']) && !is_string($m['descripcion'])) throw new RuntimeException('Descripción inválida');
-            return ['tipo' => $m['tipo'], 'descripcion' => $m['descripcion'] ?? '', 'monto' => $this->numero($m, 'monto'), 'fecha' => $this->fecha($m, 'fecha')];
+            if (!is_array($m) || !in_array($m['tipo'] ?? null, ['Ingreso', 'Gasto'], true))
+                throw new RuntimeException('Movimiento inválido');
+            if (isset($m['descripcion']) && !is_string($m['descripcion']))
+                throw new RuntimeException('Descripción inválida');
+            $hora = $m['hora'] ?? null;
+            if ($hora !== null && (!is_string($hora) || !preg_match('/\A(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?\z/', $hora)))
+                throw new RuntimeException('Hora inválida');
+            return ['tipo' => $m['tipo'], 'descripcion' => $m['descripcion'] ?? '', 'monto' => $this->numero($m, 'monto'), 'fecha' => $this->fecha($m, 'fecha'), 'hora' => $hora];
         });
         $notificaciones = $data['notificacionesNuevas'] ?? null;
-        if (!is_int($notificaciones) || $notificaciones < 0) throw new RuntimeException('Notificaciones inválidas');
+        if (!is_int($notificaciones) || $notificaciones < 0)
+            throw new RuntimeException('Notificaciones inválidas');
         return [
             'nombreUsuario' => $this->texto($data, 'nombreUsuario'),
             'perfil' => new Fluent([
@@ -99,39 +109,49 @@ class DashboardController extends Controller
             'semaforo' => ['color' => $color, 'mensaje' => $this->texto($semaforo, 'mensaje'), 'inicio' => $this->fecha($semaforo, 'inicio'), 'fin' => $this->fecha($semaforo, 'fin')],
             'planta' => new Fluent(['emoji' => $this->texto($planta, 'emoji'), 'estado_planta' => $estado, 'mensaje' => $this->texto($planta, 'mensaje')]),
             'analisis' => ['inicio' => $this->fecha($analisis, 'inicio'), 'fin' => $this->fecha($analisis, 'fin'), 'ingresos' => $this->numero($analisis, 'ingresos_mes'), 'gastos' => $this->numero($analisis, 'gastos_mes'), 'balance' => $this->numero($analisis, 'balance_mes')],
-            'metas' => $metas, 'movimientos' => $movimientos,
-            'recomendacion' => $this->texto($data, 'recomendacion'), 'notificacionesNuevas' => $notificaciones,
+            'metas' => $metas,
+            'movimientos' => $movimientos,
+            'recomendacion' => $this->texto($data, 'recomendacion'),
+            'notificacionesNuevas' => $notificaciones,
         ];
     }
     private function objeto(array $a, string $k): array
     {
-        if (!isset($a[$k]) || !is_array($a[$k])) throw new RuntimeException('Objeto inválido');
+        if (!isset($a[$k]) || !is_array($a[$k]))
+            throw new RuntimeException('Objeto inválido');
         return $a[$k];
     }
     private function lista(array $a, string $k): array
     {
         $v = $this->objeto($a, $k);
-        if (!array_is_list($v)) throw new RuntimeException('Lista inválida');
+        if (!array_is_list($v))
+            throw new RuntimeException('Lista inválida');
         return $v;
     }
     private function texto(array $a, string $k): string
     {
-        if (!is_string($a[$k] ?? null) || trim($a[$k]) === '') throw new RuntimeException('Texto inválido');
+        if (!is_string($a[$k] ?? null) || trim($a[$k]) === '')
+            throw new RuntimeException('Texto inválido');
         return $a[$k];
     }
     private function numero(array $a, string $k, bool $nullable = false): int|float|string|null
     {
-        if (!array_key_exists($k, $a)) throw new RuntimeException('Importe ausente');
+        if (!array_key_exists($k, $a))
+            throw new RuntimeException('Importe ausente');
         $v = $a[$k];
-        if ($nullable && $v === null) return null;
-        if (!is_numeric($v) || !is_finite((float) $v)) throw new RuntimeException('Importe inválido');
+        if ($nullable && $v === null)
+            return null;
+        if (!is_numeric($v) || !is_finite((float) $v))
+            throw new RuntimeException('Importe inválido');
         return $v;
     }
     private function fecha(array $a, string $k, bool $nullable = false): ?string
     {
-        if ($nullable && array_key_exists($k, $a) && $a[$k] === null) return null;
+        if ($nullable && array_key_exists($k, $a) && $a[$k] === null)
+            return null;
         $v = $this->texto($a, $k);
-        if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $v, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) throw new RuntimeException('Fecha inválida');
+        if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $v, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]))
+            throw new RuntimeException('Fecha inválida');
         return $v;
     }
 }

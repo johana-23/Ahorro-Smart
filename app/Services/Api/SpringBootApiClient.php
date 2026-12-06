@@ -35,9 +35,20 @@ final class SpringBootApiClient
 
     public function get(
         string $path,
-        ?string $token = null
+        ?string $token = null,
+        array $query = []
     ): Response {
-        return $this->send('get', $path, [], $token);
+        return $this->send('get', $path, $query, $token);
+    }
+
+    public function put(string $path, array $payload, ?string $token = null): Response
+    {
+        return $this->send('put', $path, $payload, $token);
+    }
+
+    public function delete(string $path, ?string $token = null): Response
+    {
+        return $this->send('delete', $path, [], $token);
     }
 
     private function send(
