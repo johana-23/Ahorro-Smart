@@ -1,10 +1,11 @@
--- SMART AHORRO | ESQUEMA CONSOLIDADO | 2026-12-05
+-- SMART AHORRO | ESQUEMA CONSOLIDADO | 2026-12-05 | Revision T01 Ingresos y Gastos
 -- Instalaciones NUEVAS en una base vacia (MySQL 8.0.16+).
 -- NO usar para actualizar instalaciones existentes: CREATE IF NOT EXISTS
 -- tablas de autenticacion pertenecen a la API Spring Boot, no al framework Laravel.
 
 CREATE DATABASE IF NOT EXISTS smart_ahorro_ia CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE smart_ahorro_ia;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 
 
@@ -408,6 +409,46 @@ CREATE TABLE IF NOT EXISTS auth_rate_limits (
     KEY ix_auth_limit_expiry (window_until)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- T01 Ingresos y Gastos: control persistente de solicitudes de creacion.
+-- Sin FK hacia ingreso/gasto: conservar la confirmacion tras eliminar el movimiento.
+CREATE TABLE IF NOT EXISTS smart_ahorro_ia.solicitud_movimiento (
+    usuario_idusuario BIGINT UNSIGNED NOT NULL,
+    clave_idempotencia CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    tipo_movimiento ENUM('ingreso', 'gasto') NOT NULL,
+    hash_solicitud CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    movimiento_id BIGINT UNSIGNED NOT NULL,
+    fecha_confirmacion DATETIME(6) NOT NULL,
+    PRIMARY KEY (usuario_idusuario, clave_idempotencia),
+    CONSTRAINT fk_solicitud_movimiento_usuario
+        FOREIGN KEY (usuario_idusuario)
+        REFERENCES smart_ahorro_ia.users (id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Catalogo compartido inicial (CategoriaSeeder.php).
+-- Ejecutar secuencialmente, sin otros procesos inicializando el catalogo.
+-- No se fijan IDs ni se modifican categorias existentes.
+START TRANSACTION;
+INSERT INTO smart_ahorro_ia.categoria (nombre_categoria, descripcion)
+SELECT c.nombre_categoria, c.descripcion
+FROM (
+    SELECT 'Arriendo' AS nombre_categoria, 'Pago de vivienda' AS descripcion
+    UNION ALL SELECT 'Servicios públicos', 'Luz, agua, gas, internet'
+    UNION ALL SELECT 'Alimentación', 'Mercado y comida'
+    UNION ALL SELECT 'Transporte', 'Transporte público, gasolina'
+    UNION ALL SELECT 'Entretenimiento', 'Salidas, streaming, ocio'
+    UNION ALL SELECT 'Salud', 'Medicamentos, consultas'
+    UNION ALL SELECT 'Educación', 'Matrícula, materiales, cursos'
+    UNION ALL SELECT 'Otros', 'Gastos varios'
+) AS c
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM smart_ahorro_ia.categoria AS existente
+    WHERE existente.nombre_categoria = c.nombre_categoria
+);
+SELECT ROW_COUNT() AS categorias_insertadas;
+COMMIT;
+
 -- Verificacion de estructura (solo lectura).
 SELECT COUNT(*) AS total_tablas
 FROM information_schema.TABLES
@@ -421,3 +462,7 @@ AND ((TABLE_NAME = 'saldo_inicial_usuario' AND COLUMN_NAME = 'fecha_hora_referen
   OR (TABLE_NAME = 'gasto' AND COLUMN_NAME = 'hora_gasto')
   OR (TABLE_NAME = 'aporte_meta' AND COLUMN_NAME = 'fecha_aporte'))
 ORDER BY TABLE_NAME;
+
+-- Verificacion adicional T01 (solo lectura).
+SELECT COUNT(*) AS total_categorias FROM smart_ahorro_ia.categoria;
+SELECT COUNT(*) AS total_solicitudes FROM smart_ahorro_ia.solicitud_movimiento;
