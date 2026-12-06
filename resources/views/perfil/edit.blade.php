@@ -4,10 +4,42 @@
 @section('page-title', 'Mi Perfil')
 @section('page-subtitle', 'Administra tu información personal y financiera.')
 
-@section('content')
-  <div style="display:grid; grid-template-columns: 1fr 2fr; gap:20px;">
+@section('extra-css')
+  <style>
+    .perfil-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: 20px;
+      align-items: start;
+    }
 
-    <div>
+    .perfil-lateral {
+      display: grid;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .perfil-lateral .tarjeta {
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width:1100px) {
+      .perfil-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  </style>
+@endsection
+
+@section('content')
+  @if ($errors->any())
+    <x-alerta tipo="error">
+      @foreach ($errors->all() as $error) {{ $error }}<br /> @endforeach
+    </x-alerta>
+  @endif
+  <div class="perfil-grid">
+
+    <div class="perfil-lateral">
       <x-card>
         <div style="text-align:center;">
           <i class="fa-solid fa-circle-user" style="font-size:64px; color:var(--primario);"></i>
@@ -18,24 +50,38 @@
         </div>
       </x-card>
 
-      <div style="margin-top:16px;">
-        <x-card>
-          <p style="margin:0; font-size:13px; color:var(--texto-secundario);">Dinero de bolsillo estimado</p>
-          <p style="margin:6px 0 0 0; font-size:20px; font-weight:700;">
-            {{ $perfil->dinero_bolsillo_estimado === null ? 'No disponible' : '$' . number_format($perfil->dinero_bolsillo_estimado, 2, ',', '.') }}
-          </p>
-        </x-card>
-      </div>
-
-      <div style="margin-top:16px;">
-        <x-card>
-          <p style="margin:0; font-size:13px; color:var(--texto-secundario);">Saldo disponible real</p>
-          <p
-            style="margin:6px 0 0 0; font-size:26px; font-weight:700; color: {{ $perfil->saldo_actual === null ? 'var(--texto-secundario)' : ($perfil->saldo_actual >= 0 ? 'var(--semaforo-verde)' : 'var(--semaforo-rojo)') }};">
-            {{ $perfil->saldo_actual === null ? 'No disponible' : '$' . number_format($perfil->saldo_actual, 2, ',', '.') }}
-          </p>
-        </x-card>
-      </div>
+      <x-card titulo="Saldo inicial disponible">
+        @if ($perfil->fecha_referencia === null)
+          <p>¿Cuánto dinero tienes disponible actualmente para administrar tus finanzas?</p>
+          <p>Regístralo una sola vez, sin incluir dinero reservado para tus metas. Puedes comenzar con $0.</p>
+          <form method="POST" action="{{ route('perfil.saldo.registrar') }}">
+            @csrf
+            <div class="campo">
+              <label for="monto">Saldo inicial (COP)</label>
+              <div class="currency-field">
+                <span class="currency-prefix">$ COP</span>
+                <input id="monto" name="monto" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01"
+                  required value="{{ is_scalar(old('monto')) ? old('monto') : '' }}" />
+              </div>
+              <small>Sin separador de miles. La fecha y hora se fijarán automáticamente al registrar el saldo.</small>
+            </div>
+            <button type="submit" class="btn-primario">Registrar saldo inicial</button>
+          </form>
+        @else
+          <p><strong>Saldo inicial configurado</strong></p>
+          <p>Tu saldo disponible se calcula automáticamente con tus movimientos financieros. Puedes consultarlo en el <a
+              href="{{ route('dashboard') }}">Dashboard</a>.</p>
+          <p><a href="{{ route('perfil.saldo.edit') }}">Consultar o corregir saldo inicial</a></p>
+          @if ($perfil->saldo_actual === null)
+            <x-alerta tipo="error">No es posible calcular el saldo disponible con la información actual. Consulta tu saldo
+              inicial.</x-alerta>
+          @endif
+        @endif
+        @if ($perfil->saldo_actual !== null && $perfil->saldo_actual < 0)
+          <x-alerta tipo="error">Tu saldo disponible es negativo. Revisa tu información financiera antes de registrar nuevos
+            gastos.</x-alerta>
+        @endif
+      </x-card>
     </div>
 
     <x-card titulo="Información personal y financiera">
@@ -53,9 +99,15 @@
           <small>Correo de acceso (solo lectura).</small>
         </div>
 
+        <h3 style="margin:24px 0 8px; font-size:16px;">Planificación financiera</h3>
+        <p style="font-size:13px; color:var(--texto-secundario); margin:0 0 16px;">
+          Utilizaremos estos valores para personalizar tus planes de ahorro y recomendaciones financieras.
+          No modifican tu saldo disponible. Actualízalos solo cuando cambie tu situación financiera habitual.
+        </p>
+
         <div class="campo">
-          <label for="ingresos_aproximados">Ingresos aproximados</label>
-          <small>Total que recibes mensualmente (sin separador de miles)</small>
+          <label for="ingresos_aproximados">Ingresos mensuales aproximados</label>
+          <small>Total que recibes aproximadamente al mes (sin separador de miles)</small>
           <div class="currency-field">
             <span class="currency-prefix">$ COP</span>
             <input type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" required placeholder="0"
@@ -66,7 +118,7 @@
 
         <div class="campo">
           <label for="gastos_mensuales">Gastos mensuales aproximados</label>
-          <small>Total de gastos mensuales (sin separador de miles)</small>
+          <small>Total que gastas aproximadamente al mes (sin separador de miles)</small>
           <div class="currency-field">
             <span class="currency-prefix">$ COP</span>
             <input type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" required placeholder="0"
@@ -75,15 +127,10 @@
           </div>
         </div>
 
-        @if ($errors->any())
-          <x-alerta tipo="error">
-            @foreach ($errors->all() as $error) {{ $error }}<br /> @endforeach
-          </x-alerta>
-        @endif
-
         <button type="submit" class="btn-primario">Guardar cambios</button>
       </form>
     </x-card>
 
   </div>
+
 @endsection

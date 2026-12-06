@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\SaldoInicialController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IngresoController;
 use App\Http\Controllers\GastoController;
@@ -46,6 +47,13 @@ Route::get('/perfil', [PerfilController::class, 'edit'])
     ->middleware('spring.auth')->name('perfil.edit')->block(60, 60);
 Route::post('/perfil', [PerfilController::class, 'update'])
     ->middleware('spring.auth')->name('perfil.update')->block(60, 60);
+
+// Saldo inicial: sección independiente del Perfil, con operaciones de escritura separadas.
+Route::middleware('spring.auth')->prefix('perfil/saldo-inicial')->name('perfil.saldo.')->group(function () {
+    Route::get('/', [SaldoInicialController::class, 'edit'])->name('edit')->block(90, 90);
+    Route::post('/', [SaldoInicialController::class, 'registrar'])->name('registrar')->block(90, 90);
+    Route::post('/ajustes', [SaldoInicialController::class, 'ajustar'])->name('ajustar')->block(90, 90);
+});
 
 // Los módulos legados se conservan bloqueados durante la transición.
 Route::middleware([\App\Http\Middleware\BlockLegacyModules::class])

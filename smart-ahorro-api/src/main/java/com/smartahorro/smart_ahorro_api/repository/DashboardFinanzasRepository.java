@@ -1,27 +1,54 @@
 package com.smartahorro.smart_ahorro_api.repository;
 
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
 
 /** Consultas agregadas sobre el esquema definitivo. No realiza escrituras. */
 @Repository
 public class DashboardFinanzasRepository {
     private final JdbcTemplate jdbc;
     public DashboardFinanzasRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
-    public record SaldoInicial(BigDecimal monto, LocalDate fecha) {}
+    public record SaldoInicial(BigDecimal monto, LocalDate fecha, LocalDateTime fechaHora) {}
     public Optional<SaldoInicial> saldoInicial(long id) {
-        return jdbc.query("SELECT monto_inicial_vigente, fecha_referencia FROM saldo_inicial_usuario WHERE usuario_idusuario = ?",
-                (rs, n) -> new SaldoInicial(rs.getBigDecimal(1), rs.getObject(2, LocalDate.class)), id).stream().findFirst();
+        return jdbc.query("SELECT monto_inicial_vigente, fecha_referencia, fecha_hora_referencia FROM saldo_inicial_usuario WHERE usuario_idusuario = ?",
+                (rs, n) -> new SaldoInicial(rs.getBigDecimal(1), rs.getObject(2, LocalDate.class),
+                        rs.getObject(3, LocalDateTime.class)), id).stream().findFirst();
     }
     public BigDecimal ingresos(long id, LocalDate inicio, LocalDate fin) {
         return jdbc.queryForObject("SELECT COALESCE(SUM(monto),0) FROM ingreso WHERE usuario_idusuario = ? AND fecha_ingreso BETWEEN ? AND ?", BigDecimal.class, id, inicio, fin);
     }
     public BigDecimal gastos(long id, LocalDate inicio, LocalDate fin) {
         return jdbc.queryForObject("SELECT COALESCE(SUM(monto),0) FROM gasto WHERE usuario_idusuario = ? AND fecha_gasto BETWEEN ? AND ?", BigDecimal.class, id, inicio, fin);
+    }
+    /** Un movimiento del día del corte sin hora no se puede clasificar sin inventar datos. */
+    public boolean hayMovimientosSinHoraEnCorte(long id, LocalDate fecha) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM ingreso WHERE usuario_idusuario = ? AND fecha_ingreso = ? AND hora_ingreso IS NULL)
+                OR EXISTS(SELECT 1 FROM gasto WHERE usuario_idusuario = ? AND fecha_gasto = ? AND hora_gasto IS NULL)
+            """, Boolean.class, id, fecha, id, fecha));
+    }
+    public BigDecimal ingresosPosteriores(long id, LocalDateTime corte, LocalDateTime ahora) {
+        return jdbc.queryForObject("""
+            SELECT COALESCE(SUM(monto),0) FROM ingreso
+            WHERE usuario_idusuario = ? AND fecha_ingreso BETWEEN ? AND ?
+              AND ((hora_ingreso IS NULL AND fecha_ingreso > ?)
+                OR (hora_ingreso IS NOT NULL AND TIMESTAMP(fecha_ingreso, hora_ingreso) > ?
+                    AND TIMESTAMP(fecha_ingreso, hora_ingreso) <= ?))
+            """, BigDecimal.class, id, corte.toLocalDate(), ahora.toLocalDate(), corte.toLocalDate(), corte, ahora);
+    }
+    public BigDecimal gastosPosteriores(long id, LocalDateTime corte, LocalDateTime ahora) {
+        return jdbc.queryForObject("""
+            SELECT COALESCE(SUM(monto),0) FROM gasto
+            WHERE usuario_idusuario = ? AND fecha_gasto BETWEEN ? AND ?
+              AND ((hora_gasto IS NULL AND fecha_gasto > ?)
+                OR (hora_gasto IS NOT NULL AND TIMESTAMP(fecha_gasto, hora_gasto) > ?
+                    AND TIMESTAMP(fecha_gasto, hora_gasto) <= ?))
+            """, BigDecimal.class, id, corte.toLocalDate(), ahora.toLocalDate(), corte.toLocalDate(), corte, ahora);
     }
     public BigDecimal efectoAportes(long id, LocalDateTime inicio, LocalDateTime fin) {
         return jdbc.queryForObject("""
