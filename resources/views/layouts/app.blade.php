@@ -36,22 +36,17 @@
         <a href="{{ route('perfil.edit') }}" class="{{ request()->routeIs('perfil.*') ? 'active' : '' }}">
           <i class="fa-regular fa-user" aria-hidden="true"></i> Mi Perfil
         </a>
-        {{-- Módulos bloqueados por BlockLegacyModules hasta completar su migración. --}}
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos (en migración)
+                <a href="{{ route('movimientos.index') }}" class="{{ request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*') ? 'active' : '' }}">
+          <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos
         </a>
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas de ahorro (en migración)
+        <a href="{{ route('metas.index') }}" class="{{ request()->routeIs('metas.*') ? 'active' : '' }}">
+          <i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas de ahorro
         </a>
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reportes (en migración)
+        <a href="{{ route('reportes.index') }}" class="{{ request()->routeIs('reportes.*') ? 'active' : '' }}">
+          <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reportes
         </a>
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-regular fa-clock" aria-hidden="true"></i> Historial (en migración)
+        <a href="{{ route('historial.index') }}" class="{{ request()->routeIs('historial.*') ? 'active' : '' }}">
+          <i class="fa-regular fa-clock" aria-hidden="true"></i> Historial
         </a>
       </nav>
     </aside>
@@ -68,10 +63,8 @@
             <i class="fa-solid fa-moon" data-theme-icon></i>
             <span data-theme-text>Modo oscuro</span>
           </button>
-          <a role="link" aria-disabled="true" aria-label="Notificaciones en migración"
-            title="Notificaciones en migración"
-            style="color:var(--texto-secundario); cursor:not-allowed; opacity:.65;"><i class="fa-solid fa-bell"
-              aria-hidden="true"></i>
+                    <a href="{{ route('notificaciones.index') }}" aria-label="Notificaciones" title="Notificaciones"
+            style="color:var(--texto-secundario);"><i class="fa-solid fa-bell" aria-hidden="true"></i>
             @if (($notificacionesNuevas ?? 0) > 0)<span>{{ $notificacionesNuevas }}</span>@endif</a>
           <div class="perfil">
             <i class="fa-solid fa-user"></i>

@@ -7,6 +7,7 @@ use App\Services\Api\ApiRateLimitException;
 use App\Services\Api\InvalidApiCredentialsException;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -53,6 +54,7 @@ final class EnsureSpringAuth
             Log::warning('No se pudo verificar la sesión API', ['exception' => get_class($e)]);
             return response('Servicio de autenticación no disponible.', 503);
         }
+        Auth::onceUsingId($userId);
         return $next($request);
     }
 

@@ -69,6 +69,11 @@ textarea {
   color-scheme: inherit;
 }
 
+select option {
+  background: var(--superficie);
+  color: var(--texto-principal);
+}
+
 hr {
   border-color: var(--borde);
 }
@@ -141,6 +146,10 @@ a {
   background: var(--superficie);
   color: var(--texto-principal);
 }
+.campo input[readonly], .campo textarea[readonly] {
+  background: var(--fondo);
+  color: var(--texto-secundario);
+}
 .campo input:focus, .campo select:focus, .campo textarea:focus {
   outline: none;
   border-color: var(--primario);
@@ -172,6 +181,24 @@ a {
   color: var(--texto-principal);
 }
 .tabla-lista tr:hover { background: var(--fondo); }
+
+/* ---------- Paginación Laravel ---------- */
+.content nav[role="navigation"] svg {
+  width: 16px;
+  height: 16px;
+}
+.content nav[role="navigation"] a,
+.content nav[role="navigation"] span[aria-current="page"] > span,
+.content nav[role="navigation"] span[aria-disabled="true"] > span {
+  background: var(--superficie) !important;
+  color: var(--texto-principal) !important;
+  border-color: var(--borde) !important;
+}
+.content nav[role="navigation"] span[aria-current="page"] > span {
+  background: var(--primario) !important;
+  border-color: var(--primario) !important;
+  color: #fff !important;
+}
 
 /* ---------- Badges (etiquetas de estado) ---------- */
 .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }

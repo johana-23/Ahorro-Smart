@@ -65,9 +65,7 @@
           {{ $planta->mensaje }}
         </p>
         @if ($planta->estado_planta !== 'floreciendo' && $metas->isNotEmpty())
-          <button type="button" class="btn-primario" disabled
-            style="display:inline-block; margin-top:6px; opacity:.65; cursor:not-allowed;"
-            title="Metas de ahorro en migración">Cuidar planta (en migración)</button>
+          <a href="{{ route('metas.index') }}" class="btn-primario" style="display:inline-block; margin-top:6px;">Cuidar planta</a>
         @endif
       </div>
     </x-card>
@@ -78,14 +76,11 @@
     {{-- METAS ACTIVAS --}}
     <x-card titulo="Tus metas activas">
       <x-slot:acciones>
-        <span role="link" aria-disabled="true" style="font-size:13px; color:var(--texto-secundario); cursor:not-allowed;"
-          title="Metas de ahorro en migración">Ver todas (en migración)</span>
+        <a href="{{ route('metas.index') }}" style="font-size:13px;">Ver todas</a>
       </x-slot:acciones>
 
       @if ($metas->isEmpty())
-        <p style="color:var(--texto-secundario); margin:0;">Aún no tienes metas activas. <span role="link"
-            aria-disabled="true" style="cursor:not-allowed;" title="Metas de ahorro en migración">Crea una cuando el módulo
-            esté disponible</span>.</p>
+        <p style="color:var(--texto-secundario); margin:0;">Aún no tienes metas activas. <a href="{{ route('metas.create') }}">Crea una ahora</a>.</p>
       @else
         @foreach ($metas as $meta)
           <div style="margin-bottom:14px;">
