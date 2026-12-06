@@ -49,7 +49,16 @@ class PerfilIntegrationTest extends TestCase
     {
         $this->fakePerfil($this->datos());
         $response = $this->withSession($this->sesion())->get('/perfil')->assertOk()
-            ->assertSee('Usuario Perfil')->assertSee('perfil@example.invalid')->assertSee('800.000,05')->assertSee('550.000,25');
+            ->assertSee('Usuario Perfil')->assertSee('perfil@example.invalid')
+            ->assertSee('Planificación financiera')->assertSee('Ingresos mensuales aproximados')
+            ->assertSee('Gastos mensuales aproximados')->assertSee('No modifican tu saldo disponible.')
+            ->assertSee('value="2000000.1"', false)->assertSee('value="1200000.05"', false)
+            ->assertDontSee('Dinero de bolsillo')->assertDontSee('800.000,05')->assertDontSee('550.000,25')
+            ->assertSee('Saldo inicial configurado')->assertSee('Consultar o corregir saldo inicial')
+            ->assertSee('href="'.route('perfil.saldo.edit').'"', false)
+            ->assertSee('class="perfil-lateral"', false)
+            ->assertSeeTextInOrder(['Saldo inicial configurado', 'Consultar o corregir saldo inicial', 'Información personal y financiera'])
+            ->assertDontSee('Registrar saldo inicial');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         Http::assertSent(fn($r) => str_ends_with($r->url(), '/perfil') && $r->method() === 'GET' && $r->hasHeader('Authorization','Bearer access-prueba'));
     }
@@ -59,7 +68,40 @@ class PerfilIntegrationTest extends TestCase
         $d = $this->datos();
         foreach (['ingresosAproximados','gastosMensuales','dineroBolsilloEstimado','saldoActual','fechaReferencia'] as $k) $d[$k] = null;
         $this->fakePerfil($d);
-        $this->withSession($this->sesion())->get('/perfil')->assertOk()->assertSee('No disponible')->assertDontSee('550.000,25');
+        $response = $this->withSession($this->sesion())->get('/perfil')->assertOk()
+            ->assertSee('Registrar saldo inicial')->assertSee('¿Cuánto dinero tienes disponible actualmente')
+            ->assertDontSee('Saldo inicial configurado')->assertDontSee('Dinero de bolsillo')->assertDontSee('550.000,25');
+        $response->assertSeeTextInOrder(['Registrar saldo inicial', 'Información personal y financiera'])
+            ->assertSee('action="'.route('perfil.saldo.registrar').'"', false)
+            ->assertSee('action="'.route('perfil.update').'"', false);
+        $this->assertMatchesRegularExpression('/<input\b[^>]*\bname="ingresos_aproximados"[^>]*\bvalue=""/s', $response->getContent());
+        $this->assertMatchesRegularExpression('/<input\b[^>]*\bname="gastos_mensuales"[^>]*\bvalue=""/s', $response->getContent());
+    }
+
+    public function test_saldo_cero_oculta_formulario_inicial(): void
+    {
+        $this->fakePerfil(array_replace($this->datos(), ['saldoActual'=>0]));
+        $this->withSession($this->sesion())->get('/perfil')->assertOk()
+            ->assertSee('Saldo inicial configurado')->assertSee('Consultar o corregir saldo inicial')
+            ->assertDontSee('Registrar saldo inicial');
+    }
+
+    public function test_perfil_preserves_negative_balance_warning(): void
+    {
+        $this->fakePerfil(array_replace($this->datos(), ['saldoActual'=>-125000.50]));
+        $this->withSession($this->sesion())->get('/perfil')->assertOk()
+            ->assertSee('Tu saldo disponible es negativo.')
+            ->assertSee('Consultar o corregir saldo inicial')->assertDontSee('Registrar saldo inicial')
+            ->assertDontSee('125.000,50')->assertDontSee('Dinero de bolsillo');
+    }
+
+    public function test_perfil_configured_reference_with_unknown_balance(): void
+    {
+        $this->fakePerfil(array_replace($this->datos(), ['saldoActual'=>null]));
+        $this->withSession($this->sesion())->get('/perfil')->assertOk()
+            ->assertSee('Saldo inicial configurado')->assertSee('No es posible calcular el saldo disponible')
+            ->assertSee('Consultar o corregir saldo inicial')->assertDontSee('Registrar saldo inicial')
+            ->assertDontSee('Dinero de bolsillo');
     }
 
     public function test_perfil_update_sends_only_allowed_fields(): void
