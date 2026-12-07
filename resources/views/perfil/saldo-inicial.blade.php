@@ -54,9 +54,10 @@
         <label for="monto">Monto inicial (COP)</label>
         <div class="currency-field">
           <span class="currency-prefix">$ COP</span>
-          <input id="monto" name="monto" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01"
+          <input id="monto" @error('monto') aria-invalid="true" aria-describedby="error-monto" @enderror name="monto" type="number" data-currency-input inputmode="decimal" min="0" max="9999999999.99" step="0.01"
             required value="{{ is_scalar($montoAnterior) ? $montoAnterior : '' }}" />
         </div>
+          @error('monto')<small class="campo-error" id="error-monto">{{ $message }}</small>@enderror
         <small>Sin separador de miles. La fecha y hora de referencia se establecen automáticamente y no pueden
           modificarse.</small>
       </div>
@@ -81,7 +82,7 @@
     <div>
       <small>Saldo disponible</small>
       @if ($saldo['saldoActual'] !== null && $saldo['saldoActual'] < 0)
-        <h3 style="color:var(--semaforo-rojo);">{{ '$' . number_format($saldo['saldoActual'], 2, ',', '.') }}</h3>
+        <h3 class="monto-negativo">{{ '$' . number_format($saldo['saldoActual'], 2, ',', '.') }}</h3>
       @else
         <h3 style="color:var(--texto-principal);">
           {{ $saldo['saldoActual'] === null ? 'No disponible' : '$' . number_format($saldo['saldoActual'], 2, ',', '.') }}
@@ -108,14 +109,16 @@
       <label for="monto">Nuevo monto inicial (COP)</label>
       <div class="currency-field">
         <span class="currency-prefix">$ COP</span>
-        <input id="monto" name="monto" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01"
+        <input id="monto" @error('monto') aria-invalid="true" aria-describedby="error-monto" @enderror name="monto" type="number" data-currency-input inputmode="decimal" min="0" max="9999999999.99" step="0.01"
           required value="{{ is_scalar($montoAnterior) ? $montoAnterior : $saldo['montoInicialVigente'] }}" />
       </div>
+          @error('monto')<small class="campo-error" id="error-monto">{{ $message }}</small>@enderror
     </div>
     <div class="campo">
       <label for="motivo">Motivo de la corrección</label>
-      <textarea id="motivo" name="motivo" required maxlength="255"
+      <textarea id="motivo" name="motivo" @error('motivo') aria-invalid="true" aria-describedby="error-motivo" @enderror required maxlength="255"
         rows="3">{{ is_string($motivoAnterior) ? $motivoAnterior : '' }}</textarea>
+      @error('motivo')<small class="campo-error" id="error-motivo">{{ $message }}</small>@enderror
     </div>
     <button type="submit" class="btn-primario">Registrar ajuste</button>
     <a href="{{ route('perfil.saldo.edit') }}">Limpiar formulario</a>

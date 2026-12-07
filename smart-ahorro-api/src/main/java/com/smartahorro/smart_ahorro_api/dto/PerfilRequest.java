@@ -11,7 +11,8 @@ import jakarta.validation.constraints.Size;
 public record PerfilRequest(
         @NotBlank @Size(min = 4, max = 100) String nombre,
         @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal ingresosAproximados,
-        @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal gastosMensuales) {
+        @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal gastosMensuales,
+        @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal compromisosMensuales) {
     public PerfilRequest {
         if (nombre != null) nombre = nombre.strip();
     }

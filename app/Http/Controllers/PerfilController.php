@@ -21,11 +21,15 @@ class PerfilController extends Controller
     public function update(PerfilRequest $request)
     {
         $datos = $request->validated();
-        return $this->procesar($request, [
+        $payload = [
             'nombre' => $datos['nombre'],
             'ingresosAproximados' => (string) $datos['ingresos_aproximados'],
             'gastosMensuales' => (string) $datos['gastos_mensuales'],
-        ]);
+        ];
+        if (isset($datos['compromisos_mensuales'])) {
+            $payload['compromisosMensuales'] = (string) $datos['compromisos_mensuales'];
+        }
+        return $this->procesar($request, $payload);
     }
 
     private function procesar(Request $request, ?array $datos = null)
@@ -45,7 +49,7 @@ class PerfilController extends Controller
         if ($status === 403) return $this->error(403, 'No tienes permiso para acceder a este perfil.');
         if ($status === 429) return $this->error(429, 'Demasiadas solicitudes. Intenta más tarde.');
         if ($datos !== null && in_array($status, [400, 409, 422], true)) {
-            return redirect()->route('perfil.edit')->withInput($request->only('nombre', 'ingresos_aproximados', 'gastos_mensuales'))
+            return redirect()->route('perfil.edit')->withInput($request->only('nombre', 'ingresos_aproximados', 'gastos_mensuales', 'compromisos_mensuales'))
                 ->withErrors(['perfil' => 'No se pudieron guardar los cambios. Revisa los datos e intenta nuevamente.'])->header('Cache-Control', 'no-store');
         }
         if ($status !== 200) {
@@ -75,6 +79,22 @@ class PerfilController extends Controller
         $gastos = $this->numero($data, 'gastosMensuales');
         $bolsillo = $this->numero($data, 'dineroBolsilloEstimado');
         $saldo = $this->numero($data, 'saldoActual');
+        $compromisos = $this->numero($data, 'compromisosMensuales');
+        $estimacion = $data['capacidadAhorro'] ?? null;
+        if (!is_array($estimacion)) throw new RuntimeException('Estimación ausente');
+        $capacidad = $this->numero($estimacion, 'capacidadMensual');
+        $estado = $estimacion['estado'] ?? null;
+        // Validar la coherencia del contrato sin recalcular la fórmula financiera en PHP.
+        $incompleta = $ingresos === null || $gastos === null || $compromisos === null;
+        if (($compromisos !== null && ($compromisos < 0 || $compromisos > 9999999999.99))
+            || ($ingresos === null && $compromisos !== null)
+            || !match ($estado) {
+                'INCOMPLETA' => $incompleta && $capacidad === null,
+                'POSITIVA' => !$incompleta && $capacidad !== null && $capacidad > 0,
+                'CERO' => !$incompleta && $capacidad !== null && $capacidad == 0,
+                'NEGATIVA' => !$incompleta && $capacidad !== null && $capacidad < 0,
+                default => false,
+            }) throw new RuntimeException('Capacidad de ahorro inválida');
         if (($ingresos === null) !== ($gastos === null) || ($ingresos === null) !== ($bolsillo === null)
             || ($ingresos !== null && ($ingresos < 0 || $gastos < 0))) throw new RuntimeException('Estimaciones inválidas');
         if (!array_key_exists('fechaReferencia', $data)) throw new RuntimeException('Fecha ausente');
@@ -88,6 +108,8 @@ class PerfilController extends Controller
             'perfil' => new Fluent([
                 'ingresos_aproximados' => $ingresos, 'gastos_mensuales' => $gastos,
                 'dinero_bolsillo_estimado' => $bolsillo, 'saldo_actual' => $saldo, 'fecha_referencia' => $fecha,
+                'compromisos_mensuales' => $compromisos, 'capacidad_mensual' => $capacidad,
+                'estado_capacidad' => $estado,
             ]),
         ];
     }

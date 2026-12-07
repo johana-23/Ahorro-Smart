@@ -98,6 +98,39 @@ class PerfilMySqlIntegrationTests {
         assertTrue(perfiles.findByUsuarioId(b.id()).isEmpty());
     }
 
+    @Test void compromisosYCapacidadConservanSaldoEIdentidad() throws Exception {
+        var a = cuenta(); var b = cuenta();
+        jdbc.update("INSERT INTO saldo_inicial_usuario(usuario_idusuario,monto_inicial_vigente,fecha_referencia) VALUES (?,?,?)",
+                a.id(), new BigDecimal("500.00"), java.time.LocalDate.now(java.time.ZoneId.of("America/Bogota")));
+        String datos = "{\"nombre\":\"Usuario Perfil\",\"ingresosAproximados\":100,\"gastosMensuales\":80";
+        mvc.perform(post(RUTA).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                .content(datos + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.capacidadAhorro.estado").value("INCOMPLETA"))
+                .andExpect(jsonPath("$.capacidadAhorro.capacidadMensual").isEmpty());
+        mvc.perform(post(RUTA).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                .content(datos + ",\"compromisosMensuales\":20.01}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.capacidadAhorro.estado").value("NEGATIVA"))
+                .andExpect(jsonPath("$.capacidadAhorro.capacidadMensual").value(-0.01))
+                .andExpect(jsonPath("$.saldoActual").value(500.00));
+        mvc.perform(post(RUTA).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                .content(datos + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.compromisosMensuales").value(20.01));
+        for (String invalido : new String[]{"-1", "0.001", "10000000000"}) {
+            mvc.perform(post(RUTA).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                    .content(datos + ",\"compromisosMensuales\":" + invalido + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        em.flush(); em.clear();
+        assertEquals(new BigDecimal("20.01"), perfiles.findByUsuarioId(a.id()).orElseThrow().getCompromisosMensuales());
+        mvc.perform(post(RUTA).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                .content(datos + ",\"compromisosMensuales\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.capacidadAhorro.capacidadMensual").value(20))
+                .andExpect(jsonPath("$.capacidadAhorro.estado").value("POSITIVA"));
+        mvc.perform(get(RUTA).header("Authorization", bearer(b)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.capacidadAhorro.estado").value("INCOMPLETA"));
+        assertTrue(perfiles.findByUsuarioId(b.id()).isEmpty());
+    }
+
     @Test void rechazaDatosInvalidosSinModificarUsuario() throws Exception {
         var a = cuenta();
         for (String payload : new String[]{

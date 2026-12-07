@@ -25,6 +25,9 @@ public class Perfil {
     @Column(name = "gastos_mensuales", precision = 12, scale = 2)
     private BigDecimal gastosMensuales;
 
+    @Column(name = "compromisos_mensuales", precision = 12, scale = 2)
+    private BigDecimal compromisosMensuales;
+
     @Column(name = "usuario_idusuario", nullable = false)
     private Long usuarioId;
 
@@ -39,6 +42,17 @@ public class Perfil {
     public void actualizarEstimaciones(BigDecimal ingresos, BigDecimal gastos) {
         this.ingresosAproximados = ingresos.setScale(2, java.math.RoundingMode.UNNECESSARY);
         this.gastosMensuales = gastos.setScale(2, java.math.RoundingMode.UNNECESSARY);
+    }
+
+    // Un valor omitido conserva la declaración previa; cero es una declaración válida.
+    public void actualizarCompromisos(BigDecimal compromisos) {
+        if (compromisos != null) {
+            this.compromisosMensuales = compromisos.setScale(2, java.math.RoundingMode.UNNECESSARY);
+        }
+    }
+
+    public BigDecimal getCompromisosMensuales() {
+        return compromisosMensuales;
     }
 
     public BigDecimal getDineroBolsilloEstimado() {
