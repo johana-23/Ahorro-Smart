@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProgresoMetaService {
 
     private static final ZoneId BOGOTA = ZoneId.of("America/Bogota");
+    private static final Locale LOCALE_CO = Locale.forLanguageTag("es-CO");
 
     private final NotificacionService notificaciones;
 
@@ -24,6 +25,7 @@ public class ProgresoMetaService {
     /**
      * Llamar DESPUÉS de guardar un aporte y actualizar el monto de la meta (PBI-U08).
      * Genera la notificación de hito (25/50/75 %) o de meta alcanzada, sin duplicar.
+     *
      * @return true si se creó una notificación nueva.
      */
     @Transactional
@@ -42,33 +44,49 @@ public class ProgresoMetaService {
     }
 
     private NuevaNotificacion progreso(MetaAhorro meta, BigDecimal actual, int hito) {
-        return new NuevaNotificacion(meta.getUsuarioId(), meta.getId(), NotificacionService.TIPO_PROGRESO,
+        String nombreMeta = nombreSeguro(meta.getNombreMeta());
+        return new NuevaNotificacion(
+                meta.getUsuarioId(),
+                meta.getId(),
+                NotificacionService.TIPO_PROGRESO,
                 "PROGRESO_" + hito + ":" + meta.getId(),
                 "Llegaste al " + hito + " % de tu meta",
-                "Ya llevas " + hito + " % de \"" + meta.getNombreMeta() + "\" (" + pesos(actual) + " de "
+                "Ya llevas " + hito + " % de \"" + nombreMeta + "\" (" + pesos(actual) + " de "
                         + pesos(meta.getMontoObjetivo()) + "). ¡Sigue así!",
-                actual, null, null);
+                actual,
+                null,
+                null);
     }
 
     private NuevaNotificacion metaAlcanzada(MetaAhorro meta, BigDecimal actual) {
+        String nombreMeta = nombreSeguro(meta.getNombreMeta());
         LocalDate hoy = LocalDate.now(BOGOTA);
-        int dias = (int) ReglasProgreso.diasEmpleados(meta.getFechaInicio(), hoy);
+        int dias = Math.max(0, (int) ReglasProgreso.diasEmpleados(meta.getFechaInicio(), hoy));
         String estado = ReglasProgreso.estadoCumplimiento(meta.getFechaLimite(), hoy);
         String textoEstado = switch (estado) {
             case "A_TIEMPO" -> "cumplida a tiempo";
             case "CON_RETRASO" -> "cumplida con retraso";
             default -> "cumplida";
         };
-        return new NuevaNotificacion(meta.getUsuarioId(), meta.getId(), NotificacionService.TIPO_META_ALCANZADA,
+        return new NuevaNotificacion(
+                meta.getUsuarioId(),
+                meta.getId(),
+                NotificacionService.TIPO_META_ALCANZADA,
                 "META_ALCANZADA:" + meta.getId(),
                 "¡Meta alcanzada!",
-                "Completaste \"" + meta.getNombreMeta() + "\": ahorraste " + pesos(actual) + " en " + dias
+                "Completaste \"" + nombreMeta + "\": ahorraste " + pesos(actual) + " en " + dias
                         + " día(s). Meta " + textoEstado + ".",
-                actual, dias, estado);
+                actual,
+                dias,
+                estado);
+    }
+
+    private static String nombreSeguro(String nombre) {
+        return (nombre == null || nombre.isBlank()) ? "tu meta de ahorro" : nombre.trim();
     }
 
     private static String pesos(BigDecimal valor) {
-        NumberFormat f = NumberFormat.getNumberInstance(Locale.forLanguageTag("es-CO"));
+        NumberFormat f = NumberFormat.getNumberInstance(LOCALE_CO);
         f.setMaximumFractionDigits(2);
         return "$" + f.format(valor != null ? valor : BigDecimal.ZERO);
     }
