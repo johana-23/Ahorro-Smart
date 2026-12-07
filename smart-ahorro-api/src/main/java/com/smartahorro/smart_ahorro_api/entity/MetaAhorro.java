@@ -1,4 +1,3 @@
-
 package com.smartahorro.smart_ahorro_api.entity;
 
 import java.math.BigDecimal;
@@ -49,6 +48,25 @@ public class MetaAhorro {
     protected MetaAhorro() {
     }
 
+    public MetaAhorro(Long usuarioId, String nombreMeta, BigDecimal montoObjetivo,
+            BigDecimal ahorroInicial, LocalDate fechaInicio, Integer plazoMeses) {
+        this.usuarioId = usuarioId;
+        this.nombreMeta = nombreMeta;
+        this.montoObjetivo = montoObjetivo;
+        this.montoActual = ahorroInicial;
+        this.fechaInicio = fechaInicio;
+        this.plazoMeses = plazoMeses;
+        this.estadoMeta = ahorroInicial.compareTo(montoObjetivo) >= 0 ? "cumplida" : "en_progreso";
+    }
+
+    /** No altera la fecha original ni el historial de dinero reservado. */
+    public void actualizarDatos(String nombreMeta, BigDecimal montoObjetivo, Integer plazoMeses) {
+        this.nombreMeta = nombreMeta;
+        this.montoObjetivo = montoObjetivo;
+        this.plazoMeses = plazoMeses;
+        this.estadoMeta = montoActual.compareTo(montoObjetivo) >= 0 ? "cumplida" : "en_progreso";
+    }
+
     public Long getId() {
         return id;
     }
@@ -77,6 +95,10 @@ public class MetaAhorro {
         return estadoMeta;
     }
 
+    public void actualizarImagen(String referencia) {
+        this.imagen = referencia;
+    }
+
     public String getImagen() {
         return imagen;
     }
@@ -96,7 +118,9 @@ public class MetaAhorro {
 
         return actual
                 .multiply(BigDecimal.valueOf(100))
-                .divide(montoObjetivo, 2, RoundingMode.HALF_UP);
+                .divide(montoObjetivo, 2, RoundingMode.HALF_UP)
+                .max(BigDecimal.ZERO)
+                .min(BigDecimal.valueOf(100).setScale(2));
     }
 
     public LocalDate getFechaLimite() {
@@ -136,4 +160,46 @@ public class MetaAhorro {
                 RoundingMode.HALF_UP
         );
     }
+
+    /** Solo el servicio transaccional de aportes puede aplicar una reserva validada. */
+    public void aplicarAporteValidado(BigDecimal nuevaReserva) {
+        if (!"en_progreso".equals(estadoMeta) || nuevaReserva == null || montoActual == null
+                || nuevaReserva.compareTo(montoActual) <= 0 || nuevaReserva.compareTo(montoObjetivo) > 0) {
+            throw new IllegalStateException("Transición de reserva inválida");
+        }
+        montoActual = nuevaReserva.setScale(2, RoundingMode.UNNECESSARY);
+        if (montoActual.compareTo(montoObjetivo) == 0) estadoMeta = "cumplida";
+    }
+
+    /** Cancelación explícita; la reserva solo disminuye por una devolución validada. */
+    public void cancelarConReserva(BigDecimal reserva) {
+        if (!"en_progreso".equals(estadoMeta) || reserva == null || montoActual == null
+                || reserva.signum() < 0 || reserva.compareTo(montoActual) > 0) {
+            throw new IllegalStateException("Cancelación de meta inválida");
+        }
+        montoActual = reserva.setScale(2, RoundingMode.UNNECESSARY);
+        estadoMeta = "cancelada";
+    }
+
+    /** La devolución posterior de fondos retenidos no reactiva la meta. */
+    public void aplicarDevolucionValidada(BigDecimal reserva) {
+        if (!"cancelada".equals(estadoMeta) || reserva == null || montoActual == null
+                || reserva.signum() < 0 || reserva.compareTo(montoActual) >= 0) {
+            throw new IllegalStateException("Devolución de meta inválida");
+        }
+        montoActual = reserva.setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    /** Una corrección no cambia el estado cancelado ni reactiva planes anteriores. */
+    public void aplicarCorreccionValidada(BigDecimal reserva) {
+        if (reserva == null || reserva.signum() < 0 || montoActual == null || montoObjetivo == null
+                || (reserva.compareTo(montoObjetivo) > 0 && reserva.compareTo(montoActual) > 0)) {
+            throw new IllegalStateException("Corrección de reserva inválida");
+        }
+        montoActual = reserva.setScale(2, RoundingMode.UNNECESSARY);
+        if (!"cancelada".equals(estadoMeta)) {
+            estadoMeta = montoActual.compareTo(montoObjetivo) >= 0 ? "cumplida" : "en_progreso";
+        }
+    }
+
 }
