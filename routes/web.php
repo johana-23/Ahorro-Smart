@@ -8,7 +8,11 @@ use App\Http\Controllers\IngresoController;
 use App\Http\Controllers\MovimientoController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\MetaAhorroController;
+use App\Http\Controllers\PlanAhorroController;
+use App\Http\Controllers\SimulacionAhorroController;
+use App\Http\Controllers\AporteMetaController;
 use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\AnalisisFinancieroController;
 use App\Http\Controllers\HistorialController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\PasswordResetController;
@@ -69,18 +73,75 @@ Route::middleware('spring.auth')->group(function () {
     }
 });
 
-// Los módulos legados se conservan bloqueados durante la transición.
+// Metas: operaciones financieras a través de Spring Boot; sin eliminación física.
+Route::middleware('spring.auth')->prefix('metas')->name('metas.')->group(function () {
+    Route::get('/', [MetaAhorroController::class, 'index'])->name('index')->block(90, 90);
+    Route::get('/create', [MetaAhorroController::class, 'create'])->name('create')->block(90, 90);
+    Route::post('/', [MetaAhorroController::class, 'store'])->name('store')->block(90, 90);
+    Route::get('/{id}', [MetaAhorroController::class, 'show'])->where('id', '[0-9]{1,10}')->name('show')->block(90, 90);
+    Route::get('/{id}/edit', [MetaAhorroController::class, 'edit'])->where('id', '[0-9]{1,10}')->name('edit')->block(90, 90);
+    Route::put('/{id}', [MetaAhorroController::class, 'update'])->where('id', '[0-9]{1,10}')->name('update')->block(90, 90);
+    Route::get('/{id}/imagen', [MetaAhorroController::class, 'imagen'])->where('id', '[0-9]{1,10}')->name('imagen')->block(90, 90);
+    Route::post('/{id}/imagen', [MetaAhorroController::class, 'guardarImagen'])->where('id', '[0-9]{1,10}')->name('imagen.guardar')->block(90, 90);
+    Route::get('/{id}/aportes', [AporteMetaController::class, 'index'])->where('id', '[0-9]{1,10}')->name('aportes.index')->block(90, 90);
+    Route::post('/{id}/aportar', [AporteMetaController::class, 'aportar'])->where('id', '[0-9]{1,10}')->name('aportar')->block(90, 90);
+    Route::post('/{id}/cancelacion', [AporteMetaController::class, 'cancelar'])->where('id', '[0-9]{1,10}')->name('cancelar')->block(90, 90);
+    Route::post('/{id}/devoluciones', [AporteMetaController::class, 'devolver'])->where('id', '[0-9]{1,10}')->name('aportes.devolver')->block(90, 90);
+    Route::post('/{id}/ajustes-ahorro-inicial', [AporteMetaController::class, 'ajustar'])->where('id', '[0-9]{1,10}')->name('aportes.ajustar')->block(90, 90);
+    Route::post('/{id}/aportes/{aporte}/reversion', [AporteMetaController::class, 'revertir'])->where(['id'=>'[0-9]{1,10}', 'aporte'=>'[0-9]{1,19}'])->name('aportes.revertir')->block(90, 90);
+    Route::post('/{id}/aportes/{aporte}/compensacion', [AporteMetaController::class, 'compensar'])->where(['id'=>'[0-9]{1,10}', 'aporte'=>'[0-9]{1,19}'])->name('aportes.compensar')->block(90, 90);
+    Route::post('/{id}/aportes/reintentar', [AporteMetaController::class, 'reintentar'])->where('id', '[0-9]{1,10}')->name('aportes.reintentar')->block(90, 90);
+});
+
+// Planes: propuestas y cuotas son planificación, no movimientos de dinero.
+Route::middleware('spring.auth')->group(function () {
+    Route::get('/metas/{id}/planes', [PlanAhorroController::class, 'index'])->where('id', '[0-9]{1,10}')->name('metas.planes.index')->block(90, 90);
+    Route::post('/metas/{id}/planes/propuesta', [PlanAhorroController::class, 'proponer'])->where('id', '[0-9]{1,10}')->name('metas.planes.propuesta')->block(90, 90);
+    Route::post('/metas/{id}/planes', [PlanAhorroController::class, 'confirmar'])->where('id', '[0-9]{1,10}')->name('metas.planes.confirmar')->block(90, 90);
+    Route::get('/planes/{plan}', [PlanAhorroController::class, 'detalle'])->where('plan', '[0-9]{1,19}')->name('planes.detalle')->block(90, 90);
+    Route::post('/planes/{plan}/pausa', [PlanAhorroController::class, 'pausar'])->where('plan', '[0-9]{1,19}')->name('planes.pausa')->block(90, 90);
+    Route::post('/planes/{plan}/finalizacion', [PlanAhorroController::class, 'finalizar'])->where('plan', '[0-9]{1,19}')->name('planes.finalizacion')->block(90, 90);
+});
+
+// Proyecciones y simulaciones: solo consultas autenticadas, sin confirmar planes.
+Route::middleware('spring.auth')->group(function () {
+    Route::get('/metas/{id}/simulacion', [SimulacionAhorroController::class, 'index'])->where('id', '[0-9]{1,10}')->name('metas.simulacion.index')->block(90, 90);
+    Route::post('/metas/{id}/simulacion', [SimulacionAhorroController::class, 'simular'])->where('id', '[0-9]{1,10}')->name('metas.simulacion.comparar')->block(90, 90);
+});
+
+// Notificaciones: acceso exclusivo mediante API REST autenticada.
+Route::middleware('spring.auth')->prefix('notificaciones')->name('notificaciones.')->group(function () {
+    Route::get('/', [NotificacionController::class, 'index'])->name('index')->block(90, 90);
+    Route::post('/{id}/leida', [NotificacionController::class, 'marcarLeida'])->where('id', '[0-9]{1,10}')->name('leida')->block(90, 90);
+    Route::post('/preferencias', [NotificacionController::class, 'actualizarPreferencias'])->name('preferencias')->block(90, 90);
+});
+
+// Análisis financiero: consulta autenticada, sin escrituras ni consumo de IA.
+Route::get('/analisis-financiero', [AnalisisFinancieroController::class, 'index'])
+    ->middleware('spring.auth')->name('analisis.index')->block(90, 90);
+
+// Historial: consulta autenticada mediante Spring Boot, sin acceso a Eloquent.
+Route::get('/historial', [HistorialController::class, 'index'])
+    ->middleware('spring.auth')->name('historial.index')->block(90, 90);
+
+// Reportes: consulta autenticada de indicadores calculados por Spring Boot.
+Route::get('/reportes', [ReporteController::class, 'index'])
+    ->middleware('spring.auth')->name('reportes.index')->block(90, 90);
+
+// Descargas privadas: filtros efectivos, sin paginación en la exportación.
+Route::middleware('spring.auth')->group(function () {
+    Route::get('/historial/exportar/{formato}', [\App\Http\Controllers\ExportacionFinancieraController::class, 'historial'])
+        ->whereIn('formato', ['pdf','xlsx'])->name('historial.exportar')->block(90,90);
+    Route::get('/reportes/exportar/{formato}', [\App\Http\Controllers\ExportacionFinancieraController::class, 'reportes'])
+        ->whereIn('formato', ['pdf','xlsx'])->name('reportes.exportar')->block(90,90);
+});
+
+// Las operaciones legadas no admitidas se conservan bloqueadas.
 Route::middleware([\App\Http\Middleware\BlockLegacyModules::class])
     ->withoutMiddleware([\Illuminate\Routing\Middleware\SubstituteBindings::class])
     ->group(function () {
 
-        Route::resource('metas', MetaAhorroController::class)->except(['edit', 'update']);
-        Route::post('/metas/{meta}/aportar', [MetaAhorroController::class, 'aportar'])->name('metas.aportar');
+        Route::delete('/metas/{meta}', fn () => abort(503))->name('metas.destroy');
 
-        Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones.index');
-        Route::post('/notificaciones/{notificacion}/leida', [NotificacionController::class, 'marcarLeida'])->name('notificaciones.leida');
-
-        Route::get('/historial', [HistorialController::class, 'index'])->name('historial.index');
-        Route::get('/reportes', [ReporteController::class, 'index'])->name('reportes.index');
 
     });

@@ -10,6 +10,6 @@ final class BlockLegacyModules
 {
     public function handle(Request $request, Closure $next): Response
     {
-        return response('Módulo temporalmente no disponible durante la migración.', 503);
+        return response('La eliminación física de metas no está disponible. Utiliza la cancelación de metas.', 503);
     }
 }
