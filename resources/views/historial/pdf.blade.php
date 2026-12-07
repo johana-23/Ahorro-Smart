@@ -1,136 +1,77 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <title>Historial Financiero - Smart Ahorro</title>
-  <style>
-    body {
-      font-family: DejaVu Sans, sans-serif;
-      font-size: 12px;
-      color: #111111;
-      margin: 24px;
-    }
-    .header {
-      border-bottom: 2px solid #111111;
-      padding-bottom: 12px;
-      margin-bottom: 18px;
-    }
-    .header h1 {
-      margin: 0;
-      font-size: 20px;
-      letter-spacing: 0.5px;
-    }
-    .header p {
-      margin: 4px 0 0 0;
-      font-size: 11px;
-      color: #444444;
-    }
-    .resumen {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 20px;
-    }
-    .resumen td {
-      border: 1px solid #cccccc;
-      padding: 10px;
-      width: 33.33%;
-    }
-    .resumen-label {
-      font-size: 10px;
-      text-transform: uppercase;
-      color: #555555;
-      display: block;
-      margin-bottom: 4px;
-    }
-    .resumen-valor {
-      font-size: 15px;
-      font-weight: bold;
-    }
-    table.movimientos {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    table.movimientos th {
-      background-color: #111111;
-      color: #ffffff;
-      text-align: left;
-      padding: 8px;
-      font-size: 11px;
-    }
-    table.movimientos td {
-      border-bottom: 1px solid #dddddd;
-      padding: 8px;
-      font-size: 11px;
-    }
-    .text-right { text-align: right; }
-    .ingreso { color: #15803d; font-weight: bold; }
-    .gasto { color: #b91c1c; font-weight: bold; }
-    .footer {
-      margin-top: 24px;
-      font-size: 10px;
-      color: #666666;
-      text-align: right;
-    }
-  </style>
+<meta charset="UTF-8">
+<title>{{ $nombre }}</title>
+<style>
+@page { margin: 27pt 26pt 34pt; }
+body { font-family: DejaVu Sans, sans-serif; font-size: 8.5pt; color: #183234; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 4pt; color: #287D78; }
+h2 { font-size: 11pt; margin: 9pt 0 4pt; color: #183234; page-break-after: avoid; }
+p { margin: 4pt 0 8pt; }
+.marca { border-bottom: 2pt solid #287D78; margin-bottom: 10pt; padding-bottom: 7pt; }
+.marca img { float: left; width: 30pt; height: auto; margin: 0 10pt 4pt 0; }
+.marca p { color: #46615E; font-size: 8pt; margin: 0; }
+.limpiar { clear: both; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+th, td { padding: 3pt 5pt; border: 0.6pt solid #C6D7D5; vertical-align: top; word-wrap: break-word; }
+th { background: #287D78; color: white; text-align: left; font-size: 8pt; }
+td { white-space: pre-wrap; }
+tbody tr:nth-child(even) { background: #F1F7F6; }
+tr { page-break-inside: avoid; }
+thead { display: table-header-group; }
+/* Dompdf: evitar el corte entre las cabeceras y la primera fila de datos. */
+thead tr { page-break-after: avoid; }
+tbody tr.primera-fila { page-break-before: avoid; }
+.num { text-align: right; }
+.seccion { margin-bottom: 6pt; }
+.compacta { page-break-inside: avoid; }
+</style>
 </head>
 <body>
-  <div class="header">
-    <h1>SMART AHORRO — Historial Financiero</h1>
-    <p>
-      Usuario: <strong>{{ $usuario->nombre ?? $usuario->name ?? $usuario->email }}</strong> |
-      Generado el: {{ $fechaGeneracion }} |
-      Periodo: {{ $desde ?: 'Inicio' }} a {{ $hasta ?: 'Actualidad' }}
-    </p>
-  </div>
-
-  <table class="resumen">
-    <tr>
-      <td>
-        <span class="resumen-label">Total Ingresos</span>
-        <span class="resumen-valor ingreso">+ ${{ number_format($totalIngresos, 0, ',', '.') }}</span>
-      </td>
-      <td>
-        <span class="resumen-label">Total Gastos</span>
-        <span class="resumen-valor gasto">- ${{ number_format($totalGastos, 0, ',', '.') }}</span>
-      </td>
-      <td>
-        <span class="resumen-label">Balance Neto</span>
-        <span class="resumen-valor">${{ number_format($balance, 0, ',', '.') }}</span>
-      </td>
-    </tr>
-  </table>
-
-  <table class="movimientos">
-    <thead>
-      <tr>
-        <th>Fecha</th>
-        <th>Tipo</th>
-        <th>Descripción</th>
-        <th>Detalle / Categoría</th>
-        <th class="text-right">Monto (COP)</th>
-      </tr>
-    </thead>
-    <tbody>
-      @forelse ($movimientos as $m)
-        <tr>
-          <td>{{ \Illuminate\Support\Carbon::parse($m['fecha'])->format('d/m/Y') }}</td>
-          <td>{{ $m['tipo'] }}</td>
-          <td>{{ $m['descripcion'] ?: '—' }}</td>
-          <td>{{ $m['extra'] ?? '—' }}</td>
-          <td class="text-right {{ $m['tipo'] === 'Ingreso' ? 'ingreso' : 'gasto' }}">
-            {{ $m['tipo'] === 'Ingreso' ? '+' : '-' }} ${{ number_format($m['monto'], 0, ',', '.') }}
-          </td>
-        </tr>
-      @empty
-        <tr>
-          <td colspan="5" style="text-align:center; color:#666666;">No hay movimientos registrados para el periodo seleccionado.</td>
-        </tr>
-      @endforelse
-    </tbody>
-  </table>
-
-  <div class="footer">
-    Documento generado automáticamente desde Smart Ahorro.
-  </div>
+<div class="marca">
+    @if(!empty($logo))<img src="{{ $logo }}" alt="">@endif
+    <h1>Smart Ahorro — {{ $nombre === 'SmartAhorro-reporte' ? 'Reporte financiero' : 'Historial financiero' }}</h1>
+    <p>Moneda COP · Información privada · Resultados registrados, no saldo bancario.</p>
+    <div class="limpiar"></div>
+</div>
+@foreach($tablas as $t)
+    @php
+        // Las tablas anchas conservan todas las columnas; la descripción recibe más espacio.
+        $anchos = match($t['nombre']) {
+            'Consulta' => [30,70],
+            'Resumen financiero', 'Totales historial', 'Reserva actual', 'Ahorro del periodo' => [67,33],
+            'Historial' => [9,11,13,12,19,9,9,9,9],
+            'Meses' => [8,9,9,18,6,10,10,10,10,10],
+            'Metas actuales' => [6,17,11,10,10,12,12,10,12],
+            default => [],
+        };
+        // Las tablas de dos columnas con hasta 16 filas breves caben normalmente
+        // en una página horizontal. Las tablas extensas siguen siendo divisibles.
+        $compacta = count($t['filas']) <= (count($t['cabeceras']) === 2 ? 16 : 7);
+        foreach($t['filas'] as $fila) {
+            foreach($fila as $v) {
+                if(is_string($v) && (mb_strlen($v) > 180 || substr_count($v, "\n") > 2)) $compacta = false;
+            }
+        }
+    @endphp
+    <div class="seccion{{ $compacta ? ' compacta' : '' }}">
+        <h2>{{ $t['nombre'] }}</h2>
+        <table>
+            <thead><tr>
+                @foreach($t['cabeceras'] as $i => $cab)
+                    <th @if(isset($anchos[$i])) style="width:{{ $anchos[$i] }}%" @endif>{{ $cab }}</th>
+                @endforeach
+            </tr></thead>
+            <tbody>
+                @forelse($t['filas'] as $fila)
+                    <tr @if($loop->first) class="primera-fila" @endif>@foreach($fila as $v)<td @if(is_int($v) || is_float($v)) class="num" @endif>{{ is_int($v) || is_float($v) ? number_format($v, is_int($v) ? 0 : 2, ',', '.') : $v }}</td>@endforeach</tr>
+                @empty
+                    <tr class="primera-fila"><td colspan="{{ count($t['cabeceras']) }}">No hay registros.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+@endforeach
 </body>
 </html>
