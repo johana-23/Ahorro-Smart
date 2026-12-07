@@ -1,56 +1,40 @@
 @extends('layouts.app')
 
-@section('title', $meta->nombre_meta . ' - Smart Ahorro')
-@section('page-title', $meta->nombre_meta)
-@section('page-subtitle', 'Detalle y seguimiento de tu meta.')
+@section('title', 'Metas de Ahorro - Smart Ahorro')
+@section('page-title', 'Metas de Ahorro')
+@section('page-subtitle', 'Define y sigue el progreso de tus objetivos financieros.')
 
 @section('content')
-  <div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px;">
+  <div style="display:flex; justify-content:flex-end; margin-bottom:16px;">
+    <a href="{{ route('metas.create') }}" class="btn-gradiente"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nueva meta</a>
+  </div>
+
+  @if ($metas->isEmpty())
     <x-card>
-      @if ($meta->imagen)
-        <img src="{{ asset('storage/' . $meta->imagen) }}" alt="{{ $meta->nombre_meta }}" style="width:100%; max-height:220px; object-fit:contain; background:var(--fondo); border-radius:8px; margin-bottom:16px;" />
-      @endif
-
-      <p><strong>Ahorrado:</strong> ${{ number_format($meta->monto_actual, 0, ',', '.') }} de ${{ number_format($meta->monto_objetivo, 0, ',', '.') }}</p>
-      <x-progress-bar :porcentaje="$meta->progreso" />
-      <p style="font-size:13px; color:var(--texto-secundario); margin-top:6px;">{{ $meta->progreso }}% completado</p>
-
-      <hr style="border:none; border-top:1px solid var(--borde); margin:16px 0;" />
-
-      <p><strong>Fecha límite estimada:</strong> {{ $meta->fecha_limite->format('d/m/Y') }}</p>
-      <p><strong>Debes ahorrar aprox.:</strong> ${{ number_format($meta->ahorro_periodico, 0, ',', '.') }} / mes</p>
-      <p><strong>Estado:</strong> <x-badge :tipo="$meta->estado_meta === 'cumplida' ? 'cumplida' : 'progreso'">{{ ucfirst(str_replace('_', ' ', $meta->estado_meta)) }}</x-badge></p>
+      <p style="color:var(--texto-secundario); margin:0;">Todavía no tienes metas de ahorro. ¡Crea la primera!</p>
     </x-card>
-
-    <x-card titulo="Aportar a esta meta">
-      @if ($meta->estado_meta === 'cumplida')
-        <p style="color:var(--semaforo-verde); font-weight:600;">¡Meta cumplida! 🎉</p>
-      @else
-        <form method="POST" action="{{ route('metas.aportar', $meta) }}">
-          @csrf
-         <div class="campo">
-            <label for="monto">Monto a aportar</label>
-            <div class="currency-field">
-              <span class="currency-prefix">$ COP</span>
-              <input type="text" inputmode="decimal" data-currency-input name="monto" id="monto" placeholder="0" required />
+  @else
+    <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:16px;">
+      @foreach ($metas as $meta)
+        <a href="{{ route('metas.show', $meta) }}" style="text-decoration:none; color:inherit; display:block; min-width:0;">
+          <x-card>
+            @if ($meta->imagen)
+              <img src="{{ asset('storage/' . $meta->imagen) }}" alt="{{ $meta->nombre_meta }}" style="width:100%; height:120px; object-fit:contain; background:var(--fondo); border-radius:8px; margin-bottom:12px;" />
+            @endif
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <h4 style="margin:0;">{{ $meta->nombre_meta }}</h4>
+              @if ($meta->estado_meta === 'cumplida')
+                <x-badge tipo="cumplida">Cumplida 🎉</x-badge>
+              @endif
             </div>
-          </div>
-          <button type="submit" class="btn-gradiente" style="width:100%;">Aportar 🌱</button>
-        </form>
-        @if ($errors->any())
-          <x-alerta tipo="error">
-            @foreach ($errors->all() as $error) {{ $error }}<br /> @endforeach
-          </x-alerta>
-        @endif
-      @endif
-    </x-card>
-  </div>
-
-  <div style="margin-top:16px;">
-    <a href="{{ route('metas.index') }}" class="btn-secundario">← Volver a metas</a>
-    <form action="{{ route('metas.destroy', $meta) }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Eliminar esta meta?');">
-      @csrf @method('DELETE')
-      <button type="submit" class="btn-peligro">Eliminar meta</button>
-    </form>
-  </div>
+            <p style="font-size:13px; color:var(--texto-secundario); margin:0 0 10px 0;">
+              ${{ number_format($meta->monto_actual, 0, ',', '.') }} de ${{ number_format($meta->monto_objetivo, 0, ',', '.') }}
+            </p>
+            <x-progress-bar :porcentaje="$meta->progreso" />
+            <p style="font-size:12px; color:var(--texto-secundario); margin-top:6px;">{{ $meta->progreso }}% completado</p>
+          </x-card>
+        </a>
+      @endforeach
+    </div>
+  @endif
 @endsection

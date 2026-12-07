@@ -10,85 +10,67 @@
        role="tab"
        aria-selected="{{ $tab === 'ingresos' ? 'true' : 'false' }}"
        class="movimientos-tab {{ $tab === 'ingresos' ? 'active' : '' }}">
-      <i class="fa-solid fa-circle-arrow-up"></i> Ingresos
+      <i class="fa-solid fa-circle-arrow-up" aria-hidden="true"></i> Ingresos
     </a>
     <a href="{{ route('movimientos.index', ['tab' => 'gastos']) }}"
        role="tab"
        aria-selected="{{ $tab === 'gastos' ? 'true' : 'false' }}"
        class="movimientos-tab {{ $tab === 'gastos' ? 'active' : '' }}">
-      <i class="fa-solid fa-circle-arrow-down"></i> Gastos
+      <i class="fa-solid fa-circle-arrow-down" aria-hidden="true"></i> Gastos
     </a>
   </div>
 
-  @if ($tab === 'ingresos')
-    <x-card titulo="Historial de ingresos">
-      <x-slot:acciones>
-        <a href="{{ route('ingresos.create') }}" class="btn-primario"><i class="fa-solid fa-plus"></i> Nuevo ingreso</a>
-      </x-slot:acciones>
-
-      @if ($ingresos->isEmpty())
-        <p style="color:var(--texto-secundario);">Todavía no has registrado ningún ingreso.</p>
-      @else
-        <table class="tabla-lista">
-          <thead>
-            <tr><th>Fecha</th><th>Descripción</th><th>Monto</th><th></th></tr>
-          </thead>
-          <tbody>
-            @foreach ($ingresos as $ingreso)
-              <tr>
-                <td>{{ $ingreso->fecha_ingreso->format('d/m/Y') }}</td>
-                <td>{{ $ingreso->descripcion ?: '—' }}</td>
-                <td style="color: var(--semaforo-verde); font-weight:600;">+ ${{ number_format($ingreso->monto, 0, ',', '.') }}</td>
-                <td style="text-align:right; white-space:nowrap;">
-                  <a href="{{ route('ingresos.edit', $ingreso) }}" title="Editar"><i class="fa-regular fa-pen-to-square"></i></a>
-                  &nbsp;
-                  <form action="{{ route('ingresos.destroy', $ingreso) }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Eliminar este ingreso?');">
-                    @csrf @method('DELETE')
-                    <button type="submit" style="border:none;background:none;cursor:pointer;color:var(--semaforo-rojo);" title="Eliminar"><i class="fa-regular fa-trash-can"></i></button>
-                  </form>
-                </td>
-              </tr>
-            @endforeach
-          </tbody>
-        </table>
-        <div style="margin-top:16px;">{{ $ingresos->links() }}</div>
-      @endif
-    </x-card>
-  @else
-    <x-card titulo="Historial de gastos">
-      <x-slot:acciones>
-        <a href="{{ route('gastos.create') }}" class="btn-primario"><i class="fa-solid fa-plus"></i> Nuevo gasto</a>
-      </x-slot:acciones>
-
-      @if ($gastos->isEmpty())
-        <p style="color:var(--texto-secundario);">Todavía no has registrado ningún gasto.</p>
-      @else
-        <table class="tabla-lista">
-          <thead>
-            <tr><th>Fecha</th><th>Descripción</th><th>Categoría</th><th>Tipo</th><th>Monto</th><th></th></tr>
-          </thead>
-          <tbody>
-            @foreach ($gastos as $gasto)
-              <tr>
-                <td>{{ $gasto->fecha_gasto->format('d/m/Y') }}</td>
-                <td>{{ $gasto->descripcion ?: '—' }}</td>
-                <td>{{ $gasto->categoria->nombre_categoria ?? '—' }}</td>
-                <td><x-badge :tipo="$gasto->tipo_gasto">{{ ucfirst($gasto->tipo_gasto) }}</x-badge></td>
-                <td style="color: var(--semaforo-rojo); font-weight:600;">- ${{ number_format($gasto->monto, 0, ',', '.') }}</td>
-                <td style="text-align:right; white-space:nowrap;">
-                  <a href="{{ route('gastos.edit', $gasto) }}" title="Editar"><i class="fa-regular fa-pen-to-square"></i></a>
-                  &nbsp;
-                  <form action="{{ route('gastos.destroy', $gasto) }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Eliminar este gasto?');">
-                    @csrf @method('DELETE')
-                    <button type="submit" style="border:none;background:none;cursor:pointer;color:var(--semaforo-rojo);" title="Eliminar"><i class="fa-regular fa-trash-can"></i></button>
-                  </form>
-                </td>
-              </tr>
-            @endforeach
-          </tbody>
-        </table>
-        <div style="margin-top:16px;">{{ $gastos->links() }}</div>
-      @endif
-    </x-card>
+  @include('movimientos.saldo')
+  @if ($errors->any())
+    <x-alerta tipo="error">@foreach ($errors->all() as $error) {{ $error }}<br /> @endforeach</x-alerta>
   @endif
+  <x-card :titulo="$tab === 'ingresos' ? 'Historial de ingresos' : 'Historial de gastos'">
+    <x-slot:acciones>
+      @if ($tab === 'ingresos' || $saldo['montoInicialVigente'] !== null)
+        <a href="{{ route($tab.'.create') }}" class="btn-primario"><i class="fa-solid fa-plus" aria-hidden="true"></i> {{ $tab === 'ingresos' ? 'Nuevo ingreso' : 'Nuevo gasto' }}</a>
+      @else
+        <span>Configura primero tu saldo inicial.</span>
+      @endif
+    </x-slot:acciones>
+    @if ($movimientos->isEmpty())
+      <p style="color:var(--texto-secundario);">No hay movimientos en esta página.</p>
+    @else
+      <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
+        <table class="tabla-lista">
+          <thead>
+            <tr>
+              <th>Fecha y hora</th>
+              <th>Descripción</th>
+              @if ($tab === 'ingresos')<th>Origen</th>@else<th>Categoría</th><th>Tipo</th>@endif
+              <th>Monto</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach ($movimientos as $m)
+              <tr>
+                <td>{{ \Illuminate\Support\Carbon::parse($m[$tab === 'ingresos' ? 'fechaIngreso' : 'fechaGasto'])->format('d/m/Y') }}<br /><small>{{ $m[$tab === 'ingresos' ? 'horaIngreso' : 'horaGasto'] ?? 'Hora desconocida' }}</small></td>
+                <td>{{ $m['descripcion'] ?: '—' }}</td>
+                @if ($tab === 'ingresos')
+                  <td>{{ $m['origenIngreso'] ?? '—' }}</td>
+                @else
+                  <td>{{ $m['categoriaNombre'] }}</td>
+                  <td><x-badge :tipo="$m['tipoGasto']">{{ ucfirst($m['tipoGasto']) }}</x-badge></td>
+                @endif
+                <td style="color:var(--semaforo-{{ $tab === 'ingresos' ? 'verde' : 'rojo' }});font-weight:600;white-space:nowrap;">{{ $tab === 'ingresos' ? '+' : '-' }} ${{ number_format($m['monto'], 2, ',', '.') }}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <a href="{{ route($tab.'.edit', $m['id']) }}" title="Editar" aria-label="Editar movimiento"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></a>
+                  <form action="{{ route($tab.'.destroy', $m['id']) }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Eliminar este movimiento? Se recalculará el saldo disponible.');">
+                    @csrf @method('DELETE')
+                    <button type="submit" style="border:none;background:none;cursor:pointer;color:var(--peligro-fondo);" title="Eliminar" aria-label="Eliminar movimiento"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                  </form>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @endif
+    <div style="margin-top:16px;">{{ $movimientos->links() }}</div>
+  </x-card>
 @endsection

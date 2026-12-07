@@ -4,6 +4,34 @@
 @section('page-title', 'Historial Financiero')
 @section('page-subtitle', 'Consulta todos tus movimientos en un solo lugar.')
 
+@section('extra-css')
+  <style>
+    .historial-totales-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 16px 0;
+    }
+    .historial-tabla-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .opcion-descarga:hover {
+      background: var(--fondo);
+    }
+    @media (max-width: 720px) {
+      .historial-totales-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #menuDescargarHistorial {
+        right: auto;
+        left: 0;
+      }
+    }
+  </style>
+@endsection
+
 @section('content')
 
   <x-card>
@@ -35,6 +63,7 @@
           id="btnDescargarHistorial"
           class="btn-secundario"
           aria-expanded="false"
+          aria-haspopup="true"
           aria-controls="menuDescargarHistorial"
           style="display:inline-flex; align-items:center; gap:8px;"
         >
@@ -44,6 +73,7 @@
 
         <div
           id="menuDescargarHistorial"
+          role="menu"
           hidden
           style="
             position:absolute;
@@ -60,6 +90,7 @@
         >
           <a
             href="{{ route('historial.exportar.pdf', request()->only(['desde', 'hasta', 'tipo'])) }}"
+            role="menuitem"
             class="opcion-descarga"
             style="
               display:block;
@@ -74,6 +105,7 @@
           </a>
           <a
             href="{{ route('historial.exportar.excel', request()->only(['desde', 'hasta', 'tipo'])) }}"
+            role="menuitem"
             class="opcion-descarga"
             style="
               display:block;
@@ -91,16 +123,16 @@
     </div>
   </x-card>
 
-  <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin:16px 0;">
+  <div class="historial-totales-grid">
     <x-card>
       <p style="margin:0; font-size:13px; color:var(--texto-secundario);">Total ingresos (filtro actual)</p>
-      <p style="margin:4px 0 0 0; font-size:22px; font-weight:700; color:var(--semaforo-verde);">
+      <p style="margin:4px 0 0 0; font-size:22px; font-weight:700; color:var(--semaforo-verde); overflow-wrap:anywhere;">
         + ${{ number_format($totalIngresos, 0, ',', '.') }}
       </p>
     </x-card>
     <x-card>
       <p style="margin:0; font-size:13px; color:var(--texto-secundario);">Total gastos (filtro actual)</p>
-      <p style="margin:4px 0 0 0; font-size:22px; font-weight:700; color:var(--semaforo-rojo);">
+      <p style="margin:4px 0 0 0; font-size:22px; font-weight:700; color:var(--peligro-fondo); overflow-wrap:anywhere;">
         - ${{ number_format($totalGastos, 0, ',', '.') }}
       </p>
     </x-card>
@@ -110,30 +142,26 @@
     @if ($movimientos->isEmpty())
       <p style="color:var(--texto-secundario); margin:0;">No hay movimientos para el filtro seleccionado.</p>
     @else
-      <table class="tabla-lista">
-        <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Detalle</th><th>Monto</th></tr></thead>
-        <tbody>
-          @foreach ($movimientos as $m)
-            <tr>
-              <td>{{ \Illuminate\Support\Carbon::parse($m['fecha'])->format('d/m/Y') }}</td>
-              <td><x-badge :tipo="$m['tipo'] === 'Ingreso' ? 'cumplida' : 'variable'">{{ $m['tipo'] }}</x-badge></td>
-              <td>{{ $m['descripcion'] ?: '—' }}</td>
-              <td style="color:var(--texto-secundario); font-size:13px;">{{ $m['extra'] ?? '—' }}</td>
-              <td style="font-weight:600; color: {{ $m['tipo'] === 'Ingreso' ? 'var(--semaforo-verde)' : 'var(--semaforo-rojo)' }};">
-                {{ $m['tipo'] === 'Ingreso' ? '+' : '-' }} ${{ number_format($m['monto'], 0, ',', '.') }}
-              </td>
-            </tr>
-          @endforeach
-        </tbody>
-      </table>
+      <div class="historial-tabla-scroll">
+        <table class="tabla-lista">
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Detalle</th><th>Monto</th></tr></thead>
+          <tbody>
+            @foreach ($movimientos as $m)
+              <tr>
+                <td style="white-space:nowrap;">{{ \Illuminate\Support\Carbon::parse($m['fecha'])->format('d/m/Y') }}</td>
+                <td><x-badge :tipo="$m['tipo'] === 'Ingreso' ? 'cumplida' : 'variable'">{{ $m['tipo'] }}</x-badge></td>
+                <td>{{ $m['descripcion'] ?: '—' }}</td>
+                <td style="color:var(--texto-secundario); font-size:13px;">{{ $m['extra'] ?? '—' }}</td>
+                <td style="font-weight:600; white-space:nowrap; color: {{ $m['tipo'] === 'Ingreso' ? 'var(--semaforo-verde)' : 'var(--peligro-fondo)' }};">
+                  {{ $m['tipo'] === 'Ingreso' ? '+' : '-' }} ${{ number_format($m['monto'], 0, ',', '.') }}
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
     @endif
   </x-card>
-
-  <style>
-    .opcion-descarga:hover {
-      background: var(--fondo);
-    }
-  </style>
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -142,12 +170,16 @@
 
       if (!btn || !menu) return;
 
+      const cerrarMenu = () => {
+        menu.setAttribute('hidden', '');
+        btn.setAttribute('aria-expanded', 'false');
+      };
+
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const abierto = !menu.hasAttribute('hidden');
         if (abierto) {
-          menu.setAttribute('hidden', '');
-          btn.setAttribute('aria-expanded', 'false');
+          cerrarMenu();
         } else {
           menu.removeAttribute('hidden');
           btn.setAttribute('aria-expanded', 'true');
@@ -155,16 +187,19 @@
       });
 
       menu.querySelectorAll('a').forEach((link) => {
-        link.addEventListener('click', () => {
-          menu.setAttribute('hidden', '');
-          btn.setAttribute('aria-expanded', 'false');
-        });
+        link.addEventListener('click', cerrarMenu);
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !menu.hasAttribute('hidden')) {
+          cerrarMenu();
+          btn.focus();
+        }
       });
 
       document.addEventListener('click', (e) => {
         if (!menu.contains(e.target) && e.target !== btn) {
-          menu.setAttribute('hidden', '');
-          btn.setAttribute('aria-expanded', 'false');
+          cerrarMenu();
         }
       });
     });

@@ -1,214 +1,61 @@
-:root {
-  /* Marca */
-  --primario: #00D084;
-  --primario-hover: #00A868;
-  --acento: #6366F1;
-  --gradiente-marca: linear-gradient(135deg, #6366F1 0%, #00D084 100%);
-
-  /* Fondo / superficies (modo claro) */
-  --fondo: #F8FAFC;
-  --superficie: #FFFFFF;
-  --borde: #E2E8F0;
-  --texto-principal: #0F172A;
-  --texto-secundario: #64748B;
-
-  /* Sidebar */
-  --sidebar-fondo: #0F172A;
-  --sidebar-texto: #F1F5F9;
-  --sidebar-texto-secundario: #94A3B8;
-  --sidebar-activo: #1E293B;
-
-  /* Semáforo financiero */
-  --semaforo-verde: #22C55E;
-  --semaforo-amarillo: #FBBF24;
-  --semaforo-rojo: #F87171;
-
-  /* Planta de ahorro */
-  --planta-floreciendo: #00D084;
-  --planta-marchitando: #FBBF24;
-  --planta-necesita-agua: #C2410C;
-
-  /* Tipos de gasto */
-  --gasto-fijo: #6366F1;
-  --gasto-variable: #F97316;
-
-  --radio: 12px;
-  --sombra: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06);
-}
-
+/* Variables de tema (Modo claro y Modo oscuro) - Smart Ahorro */
+:root,
 :root[data-theme="light"] {
   color-scheme: light;
+
+  --fondo: #f4f7fb;
+  --superficie: #ffffff;
+  --borde: #dce3ee;
+
+  --texto-principal: #0f172a;
+  --texto-secundario: #475569;
+
+  --primario: #1d4ed8;
+  --primario-hover: #1e40af;
+  --acento: #059669;
+
+  --semaforo-verde: #15803d;
+  --semaforo-amarillo: #b45309;
+  --semaforo-rojo: #b91c1c;
+
+  --exito-fondo: #dcfce7;
+  --exito-texto: #14532d;
+  --peligro-fondo: #b91c1c;
+  --peligro-texto: #ffffff;
+
+  --nav-activo-fondo: rgba(29, 78, 216, 0.1);
+  --nav-activo-texto: #1d4ed8;
+
+  --radio: 12px;
+  --sombra: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --fondo: #0B1220;
-  --superficie: #111C2E;
-  --borde: #2A3A50;
-  --texto-principal: #F1F5F9;
-  --texto-secundario: #A7B4C5;
 
-  --sidebar-fondo: #070D18;
-  --sidebar-texto: #F1F5F9;
-  --sidebar-texto-secundario: #A7B4C5;
-  --sidebar-activo: #1B2A40;
+  --fondo: #0b1120;
+  --superficie: #111827;
+  --borde: #1f2937;
 
-  --planta-necesita-agua: #FB923C;
-  --sombra: 0 1px 3px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2);
-}
+  --texto-principal: #f1f5f9;
+  --texto-secundario: #94a3b8;
 
-body,
-.auth-shell {
-  background: var(--fondo);
-  color: var(--texto-principal);
-}
+  --primario: #3b82f6;
+  --primario-hover: #60a5fa;
+  --acento: #10b981;
 
-input,
-select,
-textarea {
-  color-scheme: inherit;
-}
+  --semaforo-verde: #4ade80;
+  --semaforo-amarillo: #fbbf24;
+  --semaforo-rojo: #f87171;
 
-hr {
-  border-color: var(--borde);
-}
+  --exito-fondo: rgba(16, 185, 129, 0.16);
+  --exito-texto: #a7f3d0;
+  --peligro-fondo: #dc2626;
+  --peligro-texto: #ffffff;
 
-a {
-  color: var(--acento);
-}
+  --nav-activo-fondo: rgba(59, 130, 246, 0.18);
+  --nav-activo-texto: #f8fafc;
 
-/* ---------- Botones ---------- */
-.btn-primario {
-  background: var(--primario);
-  color: #fff;
-  border: none;
-  padding: 10px 20px;
-  border-radius: var(--radio);
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-block;
-  transition: background 0.15s ease;
-}
-.btn-primario:hover { background: var(--primario-hover); }
-
-.btn-secundario {
-  background: transparent;
-  color: var(--texto-secundario);
-  border: 1px solid var(--borde);
-  padding: 10px 20px;
-  border-radius: var(--radio);
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-block;
-}
-.btn-secundario:hover {
-  border-color: var(--texto-secundario);
-  color: var(--texto-principal);
-}
-
-.btn-gradiente {
-  background: var(--gradiente-marca);
-  color: #fff;
-  border: none;
-  padding: 12px 24px;
-  border-radius: var(--radio);
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-block;
-}
-
-.btn-peligro {
-  background: var(--semaforo-rojo);
-  color: #fff;
-  border: none;
-  padding: 8px 16px;
-  border-radius: var(--radio);
-  cursor: pointer;
-}
-
-/* ---------- Formularios ---------- */
-.campo { margin-bottom: 16px; }
-.campo label { display: block; font-weight: 600; margin-bottom: 4px; font-size: 14px; color: var(--texto-principal); }
-.campo small { display: block; color: var(--texto-secundario); margin-bottom: 6px; font-size: 12px; }
-.campo input, .campo select, .campo textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
-  font-size: 14px;
-  background: var(--superficie);
-  color: var(--texto-principal);
-}
-.campo input:focus, .campo select:focus, .campo textarea:focus {
-  outline: none;
-  border-color: var(--primario);
-  box-shadow: 0 0 0 3px rgba(0, 208, 132, 0.15);
-}
-
-/* ---------- Tarjetas / tablas ---------- */
-.tarjeta {
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
-  box-shadow: var(--sombra);
-  padding: 20px;
-}
-
-.tabla-lista { width: 100%; border-collapse: collapse; }
-.tabla-lista th {
-  text-align: left;
-  font-size: 12px;
-  text-transform: uppercase;
-  color: var(--texto-secundario);
-  border-bottom: 1px solid var(--borde);
-  padding: 10px 12px;
-}
-.tabla-lista td {
-  padding: 12px;
-  border-bottom: 1px solid var(--borde);
-  font-size: 14px;
-  color: var(--texto-principal);
-}
-.tabla-lista tr:hover { background: var(--fondo); }
-
-/* ---------- Badges (etiquetas de estado) ---------- */
-.badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.badge-fijo { background: rgba(99,102,241,0.14); color: var(--gasto-fijo); }
-.badge-variable { background: rgba(249,115,22,0.14); color: var(--gasto-variable); }
-.badge-cumplida { background: rgba(34,197,94,0.14); color: var(--semaforo-verde); }
-.badge-progreso { background: rgba(99,102,241,0.14); color: var(--acento); }
-
-/* ---------- Semáforo financiero ---------- */
-.semaforo-punto { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
-.semaforo-verde { background: var(--semaforo-verde); }
-.semaforo-amarillo { background: var(--semaforo-amarillo); }
-.semaforo-rojo { background: var(--semaforo-rojo); }
-
-/* ---------- Barra de progreso (metas) ---------- */
-.barra-progreso { background: var(--borde); border-radius: 999px; height: 10px; overflow: hidden; }
-.barra-progreso-relleno { background: var(--gradiente-marca); height: 100%; border-radius: 999px; transition: width 0.3s ease; }
-
-/* ---------- Planta de ahorro ---------- */
-.planta-card { text-align: center; }
-.planta-emoji { font-size: 56px; line-height: 1; }
-.planta-estado-floreciendo { color: var(--planta-floreciendo); }
-.planta-estado-marchitandose { color: var(--planta-marchitando); }
-.planta-estado-necesita_agua { color: var(--planta-necesita-agua); }
-
-/* ---------- Alertas ---------- */
-.alerta { padding: 12px 16px; border-radius: var(--radio); margin-bottom: 16px; font-size: 14px; }
-.alerta-exito { background: rgba(34,197,94,0.1); color: #15803D; border: 1px solid rgba(34,197,94,0.3); }
-.alerta-error { background: rgba(248,113,113,0.1); color: #B91C1C; border: 1px solid rgba(248,113,113,0.3); }
-
-:root[data-theme="dark"] .alerta-exito {
-  color: #86EFAC;
-  background: rgba(34, 197, 94, 0.14);
-  border-color: rgba(134, 239, 172, 0.32);
-}
-:root[data-theme="dark"] .alerta-error {
-  color: #FCA5A5;
-  background: rgba(248, 113, 113, 0.14);
-  border-color: rgba(252, 165, 165, 0.32);
+  --radio: 12px;
+  --sombra: 0 4px 16px rgba(0, 0, 0, 0.35);
 }

@@ -4,7 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      document.documentElement.setAttribute('data-theme', localStorage.getItem('smart-ahorro-theme') || 'light');
+      (() => {
+        let theme = 'light';
+        try {
+          theme = localStorage.getItem('smart-ahorro-theme') || 'light';
+        } catch (_) {
+          theme = 'light';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+      })();
     </script>
     <title>Nueva contraseña - Smart Ahorro</title>
     <link rel="stylesheet" href="{{ asset('css/theme.css') }}" />
@@ -15,7 +23,7 @@
   <body>
     <div class="auth-theme-bar">
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Cambiar tema">
-        <i class="fa-solid fa-moon" data-theme-icon></i>
+        <i class="fa-solid fa-moon" data-theme-icon aria-hidden="true"></i>
         <span data-theme-text>Modo oscuro</span>
       </button>
     </div>
@@ -24,7 +32,7 @@
       <div class="auth-panel">
         <div class="auth-box">
           <div class="auth-brand">
-            <img src="{{ asset('img/logo-pagina.png') }}" alt="logo-pagina" />
+            <img src="{{ asset('img/logo-pagina.png') }}" alt="Logo de Smart Ahorro" />
             <h2>Smart <span>Ahorro</span></h2>
           </div>
 
@@ -37,19 +45,24 @@
 
             <div class="campo">
               <label for="email">Correo electrónico</label>
-              <input type="email" id="email" name="email" value="{{ old('email', $email) }}" required />
+              <input type="email" id="email" name="email" value="{{ old('email', $email) }}"
+                autocomplete="email" required />
             </div>
 
             <div class="campo campo-password">
               <label for="password">Nueva contraseña</label>
-              <input type="password" id="password" name="password" placeholder="Nueva contraseña" required />
-              <i class="bi bi-eye-fill toggle-password" data-target="password"></i>
+              <input type="password" id="password" name="password" placeholder="Nueva contraseña"
+                autocomplete="new-password" required />
+              <i class="bi bi-eye-fill toggle-password" data-target="password" role="button" tabindex="0"
+                aria-label="Mostrar nueva contraseña" aria-pressed="false"></i>
             </div>
 
             <div class="campo campo-password">
               <label for="password_confirmation">Confirmar contraseña</label>
-              <input type="password" id="password_confirmation" name="password_confirmation" placeholder="Confirmar contraseña" required />
-              <i class="bi bi-eye-fill toggle-password" data-target="password_confirmation"></i>
+              <input type="password" id="password_confirmation" name="password_confirmation" placeholder="Confirmar contraseña"
+                autocomplete="new-password" required />
+              <i class="bi bi-eye-fill toggle-password" data-target="password_confirmation" role="button" tabindex="0"
+                aria-label="Mostrar confirmación de contraseña" aria-pressed="false"></i>
             </div>
 
             @if ($errors->any())
@@ -63,20 +76,30 @@
         </div>
       </div>
 
-      <div class="auth-image">
-        <img src="{{ asset('img/imagen-principal.png') }}" alt="Aplicación Smart ahorro" />
+      <div class="auth-image" aria-hidden="true">
+        <img src="{{ asset('img/imagen-principal.png') }}" alt="" />
       </div>
     </div>
 
     <script src="{{ asset('js/theme-and-currency.js') }}"></script>
     <script>
       document.querySelectorAll('.toggle-password').forEach((icon) => {
-        icon.addEventListener('click', () => {
+        const toggleVisibility = () => {
           const input = document.getElementById(icon.dataset.target);
+          if (!input) return;
           const showing = input.type === 'text';
           input.type = showing ? 'password' : 'text';
           icon.classList.toggle('bi-eye-fill', showing);
           icon.classList.toggle('bi-eye-slash-fill', !showing);
+          icon.setAttribute('aria-pressed', String(!showing));
+          icon.setAttribute('aria-label', !showing ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        };
+        icon.addEventListener('click', toggleVisibility);
+        icon.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleVisibility();
+          }
         });
       });
     </script>

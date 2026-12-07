@@ -42,7 +42,7 @@
     <div class="perfil-lateral">
       <x-card>
         <div style="text-align:center;">
-          <i class="fa-solid fa-circle-user" style="font-size:64px; color:var(--primario);"></i>
+          <i class="fa-solid fa-circle-user" style="font-size:64px; color:var(--primario);" aria-hidden="true"></i>
           <h3 style="margin:12px 0 4px 0;">{{ $nombreUsuario }}</h3>
           <p style="font-size:13px; color:var(--texto-secundario); margin:0;">
             Organiza tus finanzas hoy para cumplir tus sueños mañana.

@@ -20,38 +20,40 @@
 
 <body>
   <div class="dashboard">
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Menú principal">
       <div class="logo">
-        <img src="{{ asset('img/logo-pagina.png') }}" alt="logo-pagina" />
+        <img src="{{ asset('img/logo-pagina.png') }}" alt="Logo de Smart Ahorro" />
         <div>
           <h2>Smart Ahorro</h2>
           <p>Crea tu futuro, alcanza tus metas</p>
         </div>
       </div>
 
-      <nav>
-        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">
-          <i class="fa-solid fa-house"></i> Dashboard
+      <nav aria-label="Navegación del panel">
+        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"
+          @if (request()->routeIs('dashboard')) aria-current="page" @endif>
+          <i class="fa-solid fa-house" aria-hidden="true"></i> Dashboard
         </a>
-        <a href="{{ route('perfil.edit') }}" class="{{ request()->routeIs('perfil.*') ? 'active' : '' }}">
+        <a href="{{ route('perfil.edit') }}" class="{{ request()->routeIs('perfil.*') ? 'active' : '' }}"
+          @if (request()->routeIs('perfil.*')) aria-current="page" @endif>
           <i class="fa-regular fa-user" aria-hidden="true"></i> Mi Perfil
         </a>
-        {{-- Módulos bloqueados por BlockLegacyModules hasta completar su migración. --}}
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos (en migración)
+        <a href="{{ route('movimientos.index') }}"
+          class="{{ request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*') ? 'active' : '' }}"
+          @if (request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*')) aria-current="page" @endif>
+          <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos
         </a>
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas de ahorro (en migración)
+        <a href="{{ route('metas.index') }}" class="{{ request()->routeIs('metas.*') ? 'active' : '' }}"
+          @if (request()->routeIs('metas.*')) aria-current="page" @endif>
+          <i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas de ahorro
         </a>
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reportes (en migración)
+        <a href="{{ route('reportes.index') }}" class="{{ request()->routeIs('reportes.*') ? 'active' : '' }}"
+          @if (request()->routeIs('reportes.*')) aria-current="page" @endif>
+          <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reportes
         </a>
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-regular fa-clock" aria-hidden="true"></i> Historial (en migración)
+        <a href="{{ route('historial.index') }}" class="{{ request()->routeIs('historial.*') ? 'active' : '' }}"
+          @if (request()->routeIs('historial.*')) aria-current="page" @endif>
+          <i class="fa-regular fa-clock" aria-hidden="true"></i> Historial
         </a>
       </nav>
     </aside>
@@ -65,16 +67,18 @@
 
         <div class="usuario">
           <button type="button" class="theme-toggle" data-theme-toggle aria-label="Cambiar tema">
-            <i class="fa-solid fa-moon" data-theme-icon></i>
+            <i class="fa-solid fa-moon" data-theme-icon aria-hidden="true"></i>
             <span data-theme-text>Modo oscuro</span>
           </button>
-          <a role="link" aria-disabled="true" aria-label="Notificaciones en migración"
-            title="Notificaciones en migración"
-            style="color:var(--texto-secundario); cursor:not-allowed; opacity:.65;"><i class="fa-solid fa-bell"
-              aria-hidden="true"></i>
-            @if (($notificacionesNuevas ?? 0) > 0)<span>{{ $notificacionesNuevas }}</span>@endif</a>
+          <a href="{{ route('notificaciones.index') }}"
+            aria-label="Notificaciones{{ ($notificacionesNuevas ?? 0) > 0 ? ', ' . $notificacionesNuevas . ' nuevas' : '' }}"
+            title="Notificaciones"
+            style="color:var(--texto-principal); text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+            <i class="fa-solid fa-bell" aria-hidden="true"></i>
+            @if (($notificacionesNuevas ?? 0) > 0)<span class="badge badge-progreso">{{ $notificacionesNuevas }}</span>@endif
+          </a>
           <div class="perfil">
-            <i class="fa-solid fa-user"></i>
+            <i class="fa-solid fa-user" aria-hidden="true"></i>
             <div>
               <h3>{{ $nombreUsuario ?? 'Usuario' }}</h3>
               <form method="POST" action="{{ route('logout') }}">
@@ -95,6 +99,7 @@
   </div>
 
   <script src="{{ asset('js/theme-and-currency.js') }}"></script>
+  @yield('extra-scripts')
 </body>
 
 </html>

@@ -9,29 +9,50 @@
       const text = btn.querySelector('[data-theme-text]');
       if (icon) {
         icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+        icon.setAttribute('aria-hidden', 'true');
       }
       if (text) {
         text.textContent = isDark ? 'Modo claro' : 'Modo oscuro';
       }
       btn.setAttribute('aria-label', isDark ? 'Activar modo claro' : 'Activar modo oscuro');
+      btn.setAttribute('aria-pressed', String(isDark));
     });
   };
 
-  const applyTheme = (theme) => {
+  const applyTheme = (theme, persist = true) => {
     root.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_KEY, theme);
+    if (persist) {
+      try {
+        localStorage.setItem(STORAGE_KEY, theme);
+      } catch (_) {
+        // Ignorar errores de almacenamiento restringido en modo privado
+      }
+    }
     updateThemeControls(theme);
     window.dispatchEvent(new CustomEvent('smart-ahorro-theme-changed', { detail: theme }));
   };
 
-  const initialTheme = root.getAttribute('data-theme') || localStorage.getItem(STORAGE_KEY) || 'light';
+  let storedTheme = null;
+  try {
+    storedTheme = localStorage.getItem(STORAGE_KEY);
+  } catch (_) {
+    storedTheme = null;
+  }
+
+  const initialTheme = root.getAttribute('data-theme') || storedTheme || 'light';
   updateThemeControls(initialTheme);
 
   document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const nextTheme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      applyTheme(nextTheme);
+      applyTheme(nextTheme, true);
     });
+  });
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY && (event.newValue === 'light' || event.newValue === 'dark')) {
+      applyTheme(event.newValue, false);
+    }
   });
 
   const parseAmount = (value) => {
@@ -73,6 +94,21 @@
     return grouped;
   };
 
+  const formatWhileTyping = (rawInput) => {
+    const raw = String(rawInput ?? '').replace(/[^0-9.,]/g, '');
+    const hasComma = raw.endsWith(',');
+    if (hasComma) {
+      const base = formatCOP(raw.slice(0, -1));
+      return (base || '0') + ',';
+    }
+    if (raw.includes(',')) {
+      const [intRaw, decRaw] = raw.split(',');
+      const formattedInt = formatCOP(intRaw) || '0';
+      return formattedInt + ',' + decRaw.replace(/[^0-9]/g, '').slice(0, 2);
+    }
+    return formatCOP(raw);
+  };
+
   document.querySelectorAll('[data-currency-input]').forEach((input) => {
     input.type = 'text';
     input.inputMode = 'decimal';
@@ -83,20 +119,31 @@
     }
 
     input.addEventListener('input', () => {
-      const raw = input.value.replace(/[^0-9.,]/g, '');
-      const hasComma = raw.endsWith(',');
-      if (hasComma) {
-        const base = formatCOP(raw.slice(0, -1));
-        input.value = (base || '0') + ',';
-        return;
+      const prevValue = input.value;
+      const selectionStart = typeof input.selectionStart === 'number' ? input.selectionStart : prevValue.length;
+      const digitsBeforeCaret = prevValue.slice(0, selectionStart).replace(/[^0-9,]/g, '').length;
+
+      const formatted = formatWhileTyping(prevValue);
+      input.value = formatted;
+
+      if (typeof input.setSelectionRange === 'function' && document.activeElement === input) {
+        let targetPos = formatted.length;
+        let seen = 0;
+        for (let i = 0; i < formatted.length; i++) {
+          if (/[0-9,]/.test(formatted[i])) {
+            seen++;
+            if (seen >= digitsBeforeCaret) {
+              targetPos = i + 1;
+              break;
+            }
+          }
+        }
+        try {
+          input.setSelectionRange(targetPos, targetPos);
+        } catch (_) {
+          // Algunos tipos de input en navegadores antiguos no permiten setSelectionRange
+        }
       }
-      if (raw.includes(',')) {
-        const [intRaw, decRaw] = raw.split(',');
-        const formattedInt = formatCOP(intRaw) || '0';
-        input.value = formattedInt + ',' + decRaw.replace(/[^0-9]/g, '').slice(0, 2);
-        return;
-      }
-      input.value = formatCOP(raw);
     });
 
     input.addEventListener('blur', () => {
