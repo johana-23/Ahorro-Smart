@@ -35,3 +35,7 @@ Thumbs.db
 # Archivos temporales de Composer
 /composer-cache/
 /composer-temp/
+
+# Claves JWT locales
+/smart-ahorro-api/keys/
+*.pem

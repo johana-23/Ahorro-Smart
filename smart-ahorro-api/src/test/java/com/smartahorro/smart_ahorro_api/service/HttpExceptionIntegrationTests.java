@@ -1,4 +1,4 @@
-package com.smartahorro.smart_ahorro_api;
+package com.smartahorro.smart_ahorro_api.service;
 
 import com.smartahorro.smart_ahorro_api.controller.HealthController;
 import com.smartahorro.smart_ahorro_api.exception.GlobalExceptionHandler;

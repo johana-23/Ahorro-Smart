@@ -2,13 +2,12 @@
 package com.smartahorro.smart_ahorro_api.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class DashboardResponse {
 
-    // Nombre del usuario autenticado
     private String nombreUsuario;
-
     private PerfilDTO perfil;
     private SemaforoDTO semaforo;
     private PlantaDTO planta;
@@ -85,9 +84,13 @@ public class DashboardResponse {
     }
 
     public static class PerfilDTO {
+
         private BigDecimal ingresosAproximados;
         private BigDecimal gastosMensuales;
+        private BigDecimal dineroBolsilloEstimado;
         private BigDecimal saldoActual;
+        private BigDecimal ahorroReservado;
+        private LocalDateTime fechaReferencia;
 
         public BigDecimal getIngresosAproximados() {
             return ingresosAproximados;
@@ -105,6 +108,14 @@ public class DashboardResponse {
             this.gastosMensuales = gastosMensuales;
         }
 
+        public BigDecimal getDineroBolsilloEstimado() {
+            return dineroBolsilloEstimado;
+        }
+
+        public void setDineroBolsilloEstimado(BigDecimal dineroBolsilloEstimado) {
+            this.dineroBolsilloEstimado = dineroBolsilloEstimado;
+        }
+
         public BigDecimal getSaldoActual() {
             return saldoActual;
         }
@@ -112,11 +123,30 @@ public class DashboardResponse {
         public void setSaldoActual(BigDecimal saldoActual) {
             this.saldoActual = saldoActual;
         }
+
+        public BigDecimal getAhorroReservado() {
+            return ahorroReservado;
+        }
+
+        public void setAhorroReservado(BigDecimal ahorroReservado) {
+            this.ahorroReservado = ahorroReservado;
+        }
+
+        public LocalDateTime getFechaReferencia() {
+            return fechaReferencia;
+        }
+
+        public void setFechaReferencia(LocalDateTime fechaReferencia) {
+            this.fechaReferencia = fechaReferencia;
+        }
     }
 
     public static class SemaforoDTO {
+
         private String color;
         private String mensaje;
+        private String inicio;
+        private String fin;
 
         public String getColor() {
             return color;
@@ -133,9 +163,26 @@ public class DashboardResponse {
         public void setMensaje(String mensaje) {
             this.mensaje = mensaje;
         }
+
+        public String getInicio() {
+            return inicio;
+        }
+
+        public void setInicio(String inicio) {
+            this.inicio = inicio;
+        }
+
+        public String getFin() {
+            return fin;
+        }
+
+        public void setFin(String fin) {
+            this.fin = fin;
+        }
     }
 
     public static class PlantaDTO {
+
         private String emoji;
         private String estadoPlanta;
         private String mensaje;
@@ -166,6 +213,7 @@ public class DashboardResponse {
     }
 
     public static class MetaDTO {
+
         private Long id;
         private String nombreMeta;
         private BigDecimal montoActual;
@@ -223,6 +271,7 @@ public class DashboardResponse {
     }
 
     public static class MovimientoDTO {
+
         private String tipo;
         private String descripcion;
         private BigDecimal monto;
