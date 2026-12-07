@@ -6,171 +6,120 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import com.smartahorro.smart_ahorro_api.dto.AnalisisFinancieroResponse;
+import com.smartahorro.smart_ahorro_api.dto.PatronesConsumoResponse;
+import com.smartahorro.smart_ahorro_api.dto.AnalisisFinancieroResponse.EstadoDatos;
+import com.smartahorro.smart_ahorro_api.exception.MovimientoException;
+import com.smartahorro.smart_ahorro_api.repository.AnalisisPeriodoRepository;
+import com.smartahorro.smart_ahorro_api.repository.PerfilRepository;
 
-import com.smartahorro.smart_ahorro_api.entity.Categoria;
-import com.smartahorro.smart_ahorro_api.entity.Gasto;
-import com.smartahorro.smart_ahorro_api.repository.CategoriaRepository;
-import com.smartahorro.smart_ahorro_api.repository.GastoRepository;
-import com.smartahorro.smart_ahorro_api.repository.IngresoRepository;
 
 @Service
 public class AnalisisFinancieroService {
 
-    private final IngresoRepository ingresoRepository;
-    private final GastoRepository gastoRepository;
-    private final CategoriaRepository categoriaRepository;
+    private final AnalisisPeriodoRepository periodos;
+    private final PerfilRepository perfiles;
+    private final CapacidadAhorroService capacidad;
+    private final SaldoDisponibleService saldoDisponible;
 
     public AnalisisFinancieroService(
-            IngresoRepository ingresoRepository,
-            GastoRepository gastoRepository,
-            CategoriaRepository categoriaRepository) {
-        this.ingresoRepository = ingresoRepository;
-        this.gastoRepository = gastoRepository;
-        this.categoriaRepository = categoriaRepository;
+            AnalisisPeriodoRepository periodos, PerfilRepository perfiles,
+            CapacidadAhorroService capacidad, SaldoDisponibleService saldoDisponible) {
+        this.periodos = periodos;
+        this.perfiles = perfiles;
+        this.capacidad = capacidad;
+        this.saldoDisponible = saldoDisponible;
     }
 
-    public Map<String, Object> generar(Long usuarioId) {
+    /** Consulta sin escrituras, con una sola referencia temporal de Colombia. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AnalisisFinancieroResponse analizarPeriodo(long usuarioId, LocalDate inicio, LocalDate fin) {
+        return analizarPeriodo(usuarioId, inicio, fin, MovimientoFinancieroService.ahora());
+    }
 
+    /** Instante explícito para reutilización interna y pruebas deterministas; no proviene del cliente. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AnalisisFinancieroResponse analizarPeriodo(long usuarioId, LocalDate inicio, LocalDate fin,
+            LocalDateTime ahora) {
+        ahora = ahora.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        LocalDate hoy = ahora.toLocalDate();
+        if (inicio == null && fin == null) {
+            inicio = hoy.withDayOfMonth(1);
+            fin = hoy;
+        }
+        if (inicio == null || fin == null || inicio.isAfter(fin) || fin.isAfter(hoy)
+                || inicio.getYear() < 1000) {
+            throw MovimientoException.invalido("Indica un período válido, con ambas fechas y sin fechas futuras.");
+        }
+        LocalDateTime corte = fin.equals(hoy) ? ahora : fin.atTime(23, 59, 59, 999999000);
+        var ingresos = periodos.ingresos(usuarioId, inicio, corte);
+        var gastos = periodos.gastos(usuarioId, inicio, corte);
+        EstadoDatos estado = ingresos.cantidad() == 0
+                ? (gastos.cantidad() == 0 ? EstadoDatos.SIN_MOVIMIENTOS : EstadoDatos.SOLO_GASTOS)
+                : (gastos.cantidad() == 0 ? EstadoDatos.SOLO_INGRESOS : EstadoDatos.CON_MOVIMIENTOS);
+        BigDecimal porcentajeVariable = gastos.total().signum() == 0 ? null
+                : gastos.variables().multiply(BigDecimal.valueOf(100))
+                    .divide(gastos.total(), 1, RoundingMode.HALF_UP);
+        var estimacion = capacidad.calcular(perfiles.findByUsuarioId(usuarioId).orElse(null));
+        var saldo = saldoDisponible.calcular(usuarioId, ahora);
+        return new AnalisisFinancieroResponse(usuarioId, "COP", "America/Bogota", inicio, fin, corte,
+                fin.equals(hoy), ingresos.total(), gastos.total(), ingresos.total().subtract(gastos.total()),
+                ingresos.cantidad(), gastos.cantidad(), gastos.fijos(), gastos.variables(), porcentajeVariable,
+                gastos.sinClasificar(), gastos.cantidadSinClasificar(), ingresos.sinHora() + gastos.sinHora(),
+                estado, new AnalisisFinancieroResponse.ContextoActual(ahora, estimacion, saldo.monto(), saldo.fechaReferencia()));
+    }
+
+    // Adaptador temporal del contrato anterior. El resumen tipado es la fuente única.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Map<String, Object> generar(Long usuarioId) {
         return generar(usuarioId, MovimientoFinancieroService.ahora());
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<String, Object> generar(Long usuarioId, LocalDate hoy) {
-        LocalDateTime ahora=MovimientoFinancieroService.ahora();
+        LocalDateTime ahora = MovimientoFinancieroService.ahora();
         return generar(usuarioId, hoy.equals(ahora.toLocalDate()) ? ahora : hoy.atTime(LocalTime.MAX));
     }
 
-    public Map<String,Object> generar(Long usuarioId, LocalDateTime ahora) {
-        LocalDate hoy=ahora.toLocalDate();
-        LocalDate inicioMes = hoy.withDayOfMonth(1);
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Map<String, Object> generar(Long usuarioId, LocalDateTime ahora) {
+        return resumenCompatible(analizarPeriodo(usuarioId, null, null, ahora));
+    }
 
-        // ==========================
-        // INGRESOS DEL MES
-        // ==========================
+    /** Usar dentro de la misma transacción de lectura que produjo el resumen. */
+    @Transactional(readOnly = true, propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Map<String, Object> resumenCompatible(AnalisisFinancieroResponse resumen) {
+        var top = periodos.categorias(resumen.usuarioId(), resumen.inicio(), resumen.cortePeriodo())
+                .stream().findFirst().orElse(null);
+        return mapaCompatible(resumen, top == null ? null : top.nombre(), top == null ? null : top.total());
+    }
 
-        BigDecimal ingresosMes = ingresoRepository
-                .findByUsuarioIdAndFechaIngresoBetween(
-                        usuarioId, inicioMes, hoy)
-                .stream()
-                .filter(i -> efectivo(i.getFechaIngreso(),i.getHoraIngreso(),ahora))
-                .map(i -> i.getMonto() != null
-                        ? i.getMonto()
-                        : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    /** El dashboard ya dispone de las categorías ordenadas: no repetir la consulta. */
+    public Map<String, Object> resumenCompatible(PatronesConsumoResponse patrones) {
+        var top = patrones.categorias().stream().findFirst().orElse(null);
+        return mapaCompatible(patrones.resumen(), top == null ? null : top.nombre(), top == null ? null : top.total());
+    }
 
-        // ==========================
-        // GASTOS DEL MES
-        // ==========================
-
-        List<Gasto> gastos = gastoRepository
-                .findByUsuarioIdAndFechaGastoBetween(
-                        usuarioId, inicioMes, hoy).stream().filter(g->efectivo(g.getFechaGasto(),g.getHoraGasto(),ahora)).toList();
-
-        BigDecimal gastosMes = sumar(gastos);
-
-        // ==========================
-        // GASTOS FIJOS Y VARIABLES
-        // ==========================
-
-        BigDecimal gastoFijo = sumarPorTipo(gastos, "fijo");
-
-        BigDecimal gastoVariable = sumarPorTipo(gastos, "variable");
-
-        // ==========================
-        // BALANCE
-        // ==========================
-
-        BigDecimal balanceMes = ingresosMes.subtract(gastosMes);
-
-        // ==========================
-        // PORCENTAJE VARIABLE
-        // ==========================
-
-        BigDecimal porcentajeVariable = BigDecimal.ZERO;
-
-        if (gastosMes.compareTo(BigDecimal.ZERO) > 0) {
-
-            porcentajeVariable = gastoVariable
-                    .multiply(new BigDecimal("100"))
-                    .divide(
-                            gastosMes,
-                            1,
-                            RoundingMode.HALF_UP
-                    );
-        }
-
-        // ==========================
-        // CATEGORÍA CON MAYOR GASTO
-        // ==========================
-
-        String categoriaTop = null;
-        BigDecimal categoriaTopMonto = null;
-
-        // Agrupar el mismo conjunto de gastos ya filtrado por instante efectivo.
-        Map<Long,BigDecimal> porCategoria=new HashMap<>();
-        for(Gasto g:gastos) porCategoria.merge(g.getCategoriaId(),g.getMonto(),BigDecimal::add);
-        var top=porCategoria.entrySet().stream().sorted(
-                Map.Entry.<Long,BigDecimal>comparingByValue().reversed()
-                .thenComparing(Map.Entry::getKey,java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
-                .findFirst().orElse(null);
-        if(top!=null) {
-            categoriaTopMonto=top.getValue();
-            categoriaTop=top.getKey()==null?"Sin clasificar":categoriaRepository.findById(top.getKey()).map(Categoria::getNombreCategoria).orElse("Sin clasificar");
-        }
-
-        // ==========================
-        // RESULTADO
-        // ==========================
-
+    private static Map<String, Object> mapaCompatible(AnalisisFinancieroResponse resumen,
+            String categoriaTop, BigDecimal montoTop) {
         Map<String, Object> resultado = new HashMap<>();
-
-        resultado.put("inicio", inicioMes.toString());
-        resultado.put("fin", hoy.toString());
-        resultado.put("ingresos_mes", ingresosMes);
-        resultado.put("gastos_mes", gastosMes);
-        resultado.put("balance_mes", balanceMes);
-        resultado.put("gasto_fijo", gastoFijo);
-        resultado.put("gasto_variable", gastoVariable);
-        resultado.put("porcentaje_variable", porcentajeVariable);
+        resultado.put("inicio", resumen.inicio().toString());
+        resultado.put("fin", resumen.fin().toString());
+        resultado.put("ingresos_mes", resumen.ingresos());
+        resultado.put("gastos_mes", resumen.gastos());
+        resultado.put("balance_mes", resumen.balance());
+        resultado.put("gasto_fijo", resumen.gastosFijos());
+        resultado.put("gasto_variable", resumen.gastosVariables());
+        // Compatibilidad del mapa anterior; el DTO tipado conserva null cuando no hay gasto.
+        resultado.put("porcentaje_variable", resumen.porcentajeVariable() == null
+                ? BigDecimal.ZERO : resumen.porcentajeVariable());
         resultado.put("categoria_top", categoriaTop);
-        resultado.put("categoria_top_monto", categoriaTopMonto);
-
+        resultado.put("categoria_top_monto", montoTop);
         return resultado;
-    }
-
-    private boolean efectivo(LocalDate fecha, LocalTime hora, LocalDateTime ahora) {
-        return hora==null || !fecha.atTime(hora).isAfter(ahora);
-    }
-
-    /**
-     * Suma los montos de una lista de gastos.
-     */
-    private BigDecimal sumar(List<Gasto> gastos) {
-
-        return gastos.stream()
-                .map(g -> g.getMonto() != null
-                        ? g.getMonto()
-                        : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    /**
-     * Suma los gastos según su tipo:
-     * fijo o variable.
-     */
-    private BigDecimal sumarPorTipo(
-            List<Gasto> gastos,
-            String tipo) {
-
-        return gastos.stream()
-                .filter(g -> tipo.equalsIgnoreCase(
-                        g.getTipoGasto()))
-                .map(g -> g.getMonto() != null
-                        ? g.getMonto()
-                        : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

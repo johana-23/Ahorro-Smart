@@ -16,10 +16,18 @@ final class SpringBootApiClient
             '/'
         );
 
-        if ($url === '' || !preg_match('~^https?://~i', $url)) {
-            throw new RuntimeException(
-                'SMART_AHORRO_API_URL no está configurada correctamente.'
-            );
+        $parts = parse_url($url);
+        $scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
+        $host = is_array($parts) ? strtolower($parts['host'] ?? '') : '';
+        // El HTTP sin TLS se admite únicamente para la API local de desarrollo.
+        // La URL base debe ser un origen, no una URL con credenciales o rutas.
+        if (!is_array($parts) || filter_var($url, FILTER_VALIDATE_URL) === false
+            || $host === '' || !in_array($scheme, ['http', 'https'], true)
+            || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['query']) || isset($parts['fragment'])
+            || ($parts['path'] ?? '') !== ''
+            || ($scheme === 'http' && !in_array($host, ['localhost', '127.0.0.1', '[::1]'], true))) {
+            throw new RuntimeException('SMART_AHORRO_API_URL debe ser un origen HTTPS o HTTP local válido.');
         }
 
         return $url;
@@ -51,45 +59,55 @@ final class SpringBootApiClient
         return $this->send('delete', $path, [], $token);
     }
 
-    private function send(
-        string $method,
-        string $path,
-        array $payload,
-        ?string $token
-    ): Response {
-        // Evitar URL externas y rutas arbitrarias.
-        if (
-            !str_starts_with($path, '/api/v1/') ||
-            str_contains($path, '..') ||
-            str_contains($path, '?')
-        ) {
-            throw new RuntimeException('Ruta API no permitida.');
+    public function subirImagen(string $path, \Illuminate\Http\UploadedFile $archivo, string $token): Response
+    {
+        $flujo = fopen($archivo->getRealPath(), 'rb');
+        if ($flujo === false) {
+            throw new RuntimeException('No fue posible leer la imagen.');
         }
 
         try {
-            $request = Http::acceptJson()
-                ->asJson()
-                ->timeout(15)
-                ->connectTimeout(3)
-                ->withOptions([
-                    'allow_redirects' => false,
-                ]);
-
-            if ($token !== null) {
-                $request = $request->withToken($token);
-            }
-
-            return $request->{$method}(
-                $this->baseUrl() . $path,
-                $payload
-            );
-
+            return $this->request($path, $token)->acceptJson()
+                ->attach('imagen', $flujo, $archivo->getClientOriginalName())
+                ->post($this->baseUrl() . $path);
         } catch (ConnectionException $e) {
-            throw new RuntimeException(
-                'No fue posible conectar con la API de Spring Boot.',
-                0,
-                $e
+            throw new RuntimeException('No fue posible conectar con la API de Spring Boot.', 0, $e);
+        } finally {
+            if (is_resource($flujo)) {
+                fclose($flujo);
+            }
+        }
+    }
+
+    public function obtenerImagen(string $path, string $token): Response
+    {
+        try {
+            return $this->request($path, $token)
+                ->accept('image/jpeg, image/png, image/webp, application/json')
+                ->get($this->baseUrl() . $path);
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('No fue posible conectar con la API de Spring Boot.', 0, $e);
+        }
+    }
+
+    private function request(string $path, ?string $token): \Illuminate\Http\Client\PendingRequest
+    {
+        if (!preg_match('~\A/api/v1/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\z~D', $path)) {
+            throw new RuntimeException('Ruta API no permitida.');
+        }
+
+        $request = Http::timeout(15)->connectTimeout(3)->withOptions(['allow_redirects' => false]);
+        return $token !== null ? $request->withToken($token) : $request;
+    }
+
+    private function send(string $method, string $path, array $payload, ?string $token): Response
+    {
+        try {
+            return $this->request($path, $token)->acceptJson()->asJson()->{$method}(
+                $this->baseUrl() . $path, $payload
             );
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('No fue posible conectar con la API de Spring Boot.', 0, $e);
         }
     }
 }

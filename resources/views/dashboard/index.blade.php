@@ -2,82 +2,20 @@
 
 @section('title', 'Dashboard - Smart Ahorro')
 @section('page-title')
-  Hola, {{ $nombreUsuario }} 👋
+  Hola, {{ \Illuminate\Support\Str::lower($nombreUsuario) === $nombreUsuario ? \Illuminate\Support\Str::title($nombreUsuario) : $nombreUsuario }} 👋
 @endsection
 @section('page-subtitle', 'Este es el resumen de tu salud financiera hoy.')
-
-@section('extra-css')
-  <style>
-    .resumen-mensual-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-      gap: 12px;
-    }
-
-    .resumen-mensual-dato {
-      padding: 14px;
-      border: 1px solid var(--borde);
-      border-radius: var(--radio);
-      background: var(--fondo);
-      min-width: 0;
-    }
-
-    .resumen-mensual-dato dt {
-      font-size: 13px;
-      color: var(--texto-secundario);
-    }
-
-    .resumen-mensual-dato dd {
-      margin: 8px 0 0;
-      font-size: clamp(18px, 2vw, 24px);
-      font-weight: 700;
-      overflow-wrap: anywhere;
-    }
-
-    .resumen-mensual-dato i {
-      margin-right: 6px;
-    }
-
-    .resumen-mensual-dato .indicador-ingreso {
-      color: #15803d;
-    }
-
-    .resumen-mensual-dato .indicador-gasto {
-      color: #b91c1c;
-    }
-
-    :root[data-theme="dark"] .resumen-mensual-dato .indicador-ingreso {
-      color: #86efac;
-    }
-
-    :root[data-theme="dark"] .resumen-mensual-dato .indicador-gasto {
-      color: #fca5a5;
-    }
-
-    .saldo-icono {
-      color: var(--primario);
-      margin-left: 8px;
-    }
-
-    .semaforo-punto.semaforo-indeterminado {
-      background: #94a3b8;
-    }
-
-    .tabla-lista td.movimiento-ingreso {
-      color: var(--semaforo-verde);
-      font-weight: 600;
-    }
-
-    .tabla-lista td.movimiento-gasto {
-      color: var(--semaforo-rojo);
-      font-weight: 600;
-    }
-  </style>
-@endsection
 
 @section('content')
   @php
     // Las fechas ya fueron validadas por el controlador; se formatean solo para la vista.
+    $estadosPlanta = [
+      'sin_metas' => 'Sin metas activas',
+      'sin_aportes' => 'Sin aportes nuevos',
+      'floreciendo' => 'Floreciendo',
+      'marchitandose' => 'Marchitándose',
+      'necesita_agua' => 'Necesita agua',
+    ];
     $meses = [
       1 => 'enero',
       'febrero',
@@ -105,9 +43,17 @@
       }
       return 'Del ' . $fechaVisible($inicio) . ' al ' . $fechaVisible($fin);
     };
+    $dinero = static fn($v) => $v === null ? 'No determinado' : '$'.number_format($v, 2, ',', '.').' COP';
+    $fechaHoraVisible = static fn($v) => $v === null ? 'No registrado' : $fechaVisible(substr($v, 0, 10)).' · '.substr($v, 11, 5).' (Colombia)';
+    $estadoDatos = ['SIN_MOVIMIENTOS'=>'Sin movimientos registrados','SOLO_INGRESOS'=>'Solo ingresos registrados','SOLO_GASTOS'=>'Solo gastos registrados','CON_MOVIMIENTOS'=>'Ingresos y gastos registrados'];
+    $estadoCapacidad = ['INCOMPLETA'=>'Desconocida (perfil incompleto)','POSITIVA'=>'Positiva','CERO'=>'Igual a cero','NEGATIVA'=>'Negativa'];
+    $prioridades = ['ALTA'=>'Alta','MEDIA'=>'Media','INFORMATIVA'=>'Informativa'];
   @endphp
-  <div
-    style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:16px; margin-bottom:16px;">
+  <div class="dashboard-consulta">
+    <p class="dashboard-ayuda">Información consultada: {{ $fechaHoraVisible($planta->consultado_en) }}</p>
+    <a class="btn-secundario dashboard-actualizar" href="{{ route('dashboard') }}" aria-label="Actualizar dashboard"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualizar</a>
+  </div>
+  <div class="dashboard-indicadores dashboard-indicadores-principales">
     <x-card titulo="Saldo disponible">
       <x-slot:acciones><i class="fa-solid fa-wallet saldo-icono" aria-hidden="true"></i></x-slot:acciones>
       @if ($perfil->saldo_actual === null)
@@ -119,7 +65,7 @@
           <small><a href="{{ route('perfil.saldo.edit') }}">Consulta tu saldo inicial.</a></small>
         @endif
       @else
-        <h2 style="font-size:clamp(24px,3vw,32px); margin:0 0 8px; overflow-wrap:anywhere;">
+        <h2 class="dashboard-monto {{ $perfil->saldo_actual < 0 ? 'monto-negativo' : '' }}">
           ${{ number_format($perfil->saldo_actual, 2, ',', '.') }}</h2>
         <p style="margin:0 0 8px; color:var(--texto-secundario);">Dinero libre según tus movimientos registrados.</p>
         @if ($perfil->saldo_actual < 0)
@@ -129,15 +75,22 @@
     </x-card>
     <x-card titulo="Ahorro reservado en metas">
       <x-slot:acciones><i class="fa-solid fa-piggy-bank saldo-icono" aria-hidden="true"></i></x-slot:acciones>
-      <h2 style="overflow-wrap:anywhere;">${{ number_format($perfil->ahorro_reservado, 2, ',', '.') }}</h2>
+      <h2 class="dashboard-monto">${{ number_format($perfil->ahorro_reservado, 2, ',', '.') }}</h2>
       <p style="margin:0 0 8px; color:var(--texto-secundario);">Dinero destinado a tus metas de ahorro.</p>
       <small>No forma parte del saldo disponible.</small>
     </x-card>
+    <x-card titulo="Capacidad mensual estimada de ahorro" class="dashboard-capacidad">
+      <x-slot:acciones><i class="fa-solid fa-chart-line saldo-icono" aria-hidden="true"></i></x-slot:acciones>
+      <p class="dashboard-monto {{ $capacidad['estado'] === 'NEGATIVA' ? 'monto-negativo' : '' }}">{{ $dinero($capacidad['monto']) }}</p>
+      <p class="dashboard-capacidad-estado dashboard-capacidad-{{ strtolower($capacidad['estado']) }}">{{ $estadoCapacidad[$capacidad['estado']] }}</p>
+      <p class="dashboard-ayuda">Según los ingresos, gastos y compromisos de tu perfil. No equivale al saldo disponible.</p>
+      <small><a href="{{ route('perfil.edit') }}">Consultar perfil financiero</a></small>
+    </x-card>
   </div>
-  <div style="margin-bottom:16px;">
+  <div class="dashboard-seccion dashboard-resumen-mensual">
     <x-card titulo="Resumen financiero del mes">
-      <p style="color:var(--texto-secundario);">{{ $periodoVisible($analisis['inicio'], $analisis['fin']) }}</p>
-      <dl class="resumen-mensual-grid" style="margin:0;">
+      <p class="dashboard-periodo">{{ $periodoVisible($analisis['inicio'], $analisis['fin']) }}</p>
+      <dl class="resumen-mensual-grid">
         <div class="resumen-mensual-dato">
           <dt><i class="fa-solid fa-arrow-down indicador-ingreso" aria-hidden="true"></i>Ingresos</dt>
           <dd class="indicador-ingreso">${{ number_format($analisis['ingresos'], 2, ',', '.') }}</dd>
@@ -153,93 +106,163 @@
             ${{ number_format($analisis['balance'], 2, ',', '.') }}</dd>
         </div>
       </dl>
-      <p style="margin:10px 0 0; font-size:13px; color:var(--texto-secundario);">Si el resultado es positivo, indica
-        cuánto
-        dinero te quedó de tus ingresos este mes, antes de los aportes a metas. Si es negativo, gastaste más de lo que
-        recibiste. No es un saldo adicional.</p>
+      <p class="dashboard-resumen-estado"><strong>{{ $estadoDatos[$analisis['estado']] }}</strong> · {{ $analisis['cantidad_ingresos'] }} {{ $analisis['cantidad_ingresos'] === 1 ? 'ingreso' : 'ingresos' }} y {{ $analisis['cantidad_gastos'] }} {{ $analisis['cantidad_gastos'] === 1 ? 'gasto' : 'gastos' }}.</p>
+      @if ($analisis['dia_en_curso'])<p class="dashboard-ayuda">Día en curso. Corte: {{ $fechaHoraVisible($analisis['corte']) }}.</p>@endif
+      <p class="dashboard-resumen-nota">El resultado compara los ingresos y gastos registrados del período, antes de los aportes a metas. No es un saldo adicional.</p>
     </x-card>
   </div>
 
-  <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
+  <div class="dashboard-indicadores">
 
     {{-- SEMÁFORO FINANCIERO (RF-025) --}}
     <x-card titulo="Semáforo financiero">
-      <div style="display:flex; align-items:center; gap:12px;">
-        <span class="semaforo-punto semaforo-{{ $semaforo['color'] }}" style="width:28px;height:28px;"></span>
+      <div class="dashboard-semaforo">
+        <span class="semaforo-punto semaforo-{{ $semaforo['color'] }}" aria-hidden="true"></span>
         <div>
-          <p style="margin:0; font-weight:600; text-transform:capitalize;">{{ $semaforo['color'] }}</p>
-          <p style="margin:0; font-size:13px; color:var(--texto-secundario);">{{ $semaforo['mensaje'] }}</p>
+          <p class="dashboard-estado">Estado: {{ $semaforo['color'] }}</p>
+          <p>{{ $semaforo['mensaje'] }}</p>
           <small>Referencia: {{ $periodoVisible($semaforo['inicio'], $semaforo['fin']) }}</small>
         </div>
       </div>
+      <dl class="dashboard-datos-explicativos">
+        <dt>Meses de cobertura</dt><dd>{{ $semaforo['cobertura'] === null ? 'No determinado' : number_format($semaforo['cobertura'], 4, ',', '.') }}</dd>
+        <dt>Gasto mensual promedio</dt><dd>{{ $dinero($semaforo['promedio']) }}</dd>
+        <dt>Meses con gastos positivos</dt><dd>{{ $semaforo['meses_con_gastos'] }} de 3</dd>
+      </dl>
+      <details class="ahorro-detalle dashboard-explicacion">
+        <summary>¿Cómo se calcula el semáforo?</summary>
+        <dl class="dashboard-datos-explicativos">
+          <dt>Reserva utilizada</dt><dd>{{ $dinero($semaforo['reserva']) }}</dd>
+          <dt>Total de gastos de referencia</dt><dd>{{ $dinero($semaforo['total']) }}</dd>
+          @foreach ($semaforo['meses'] as $mes)
+            <dt>{{ $periodoVisible($mes['inicio'], $mes['fin']) }}</dt><dd>{{ $dinero($mes['gastos']) }}</dd>
+          @endforeach
+        </dl>
+        <p>Se requiere gasto positivo registrado en cada uno de los tres meses. La cobertura se presenta truncada a cuatro decimales.</p>
+        <p>Compara el ahorro reservado en metas, incluidos los fondos retenidos en metas canceladas, con el gasto mensual promedio de los tres meses calendario completos anteriores.</p>
+        <ul class="dashboard-leyenda">
+          <li><span class="semaforo-punto semaforo-verde" aria-hidden="true"></span> Verde: tres meses o más de cobertura.</li>
+          <li><span class="semaforo-punto semaforo-amarillo" aria-hidden="true"></span> Amarillo: desde uno y menos de tres meses.</li>
+          <li><span class="semaforo-punto semaforo-rojo" aria-hidden="true"></span> Rojo: menos de un mes.</li>
+          <li><span class="semaforo-punto semaforo-indeterminado" aria-hidden="true"></span> Indeterminado: información insuficiente.</li>
+        </ul>
+        <p>La reserva no equivale al saldo disponible.</p>
+      </details>
     </x-card>
 
     {{-- PLANTA DE AHORRO (RF-026) --}}
     <x-card titulo="Planta de ahorro">
-      <div class="planta-card">
-        <div class="planta-emoji">{{ $planta->emoji }}</div>
-        <p class="planta-estado-{{ $planta->estado_planta }}" style="font-weight:600; margin:8px 0 4px 0;">
-          {{ $planta->mensaje }}
-        </p>
-        @if ($planta->estado_planta !== 'floreciendo' && $metas->isNotEmpty())
-          <button type="button" class="btn-primario" disabled
-            style="display:inline-block; margin-top:6px; opacity:.65; cursor:not-allowed;"
-            title="Metas de ahorro en migración">Cuidar planta (en migración)</button>
+      <div class="planta-card" data-estado-planta="{{ $planta->estado_planta }}" @if ($planta->espera_ms !== null) data-planta-espera-ms="{{ $planta->espera_ms }}" @endif>
+        <div class="planta-emoji" aria-hidden="true">{{ $planta->emoji }}</div>
+        <p class="dashboard-estado planta-estado-{{ $planta->estado_planta }}">{{ $estadosPlanta[$planta->estado_planta] }}</p>
+        <p>{{ $planta->mensaje }}</p>
+        <p class="dashboard-ayuda">Último aporte válido: {{ $fechaHoraVisible($planta->ultimo_aporte) }}</p>
+        @if ($planta->proximo_cambio !== null)
+          <p class="dashboard-ayuda">Próximo cambio previsto: {{ $fechaHoraVisible($planta->proximo_cambio) }}. La página se actualizará al alcanzar el cambio si está visible y JavaScript está habilitado.</p>
+        @endif
+        @if ($planta->estado_planta === 'sin_metas')
+          <a class="btn-primario" href="{{ route('metas.create') }}">Crea una meta</a>
+        @elseif ($planta->metas_activas > 0)
+          <a class="btn-primario" href="{{ route('metas.index') }}">Cuidar planta</a>
+          <small class="dashboard-ayuda">El enlace abre tus metas. No registra aportes automáticamente.</small>
         @endif
       </div>
+      <details class="ahorro-detalle dashboard-explicacion">
+        <summary>¿Cómo se cuida la planta?</summary>
+        <p>El estado se basa en el último aporte nuevo válido a una meta activa, según la información del servidor.</p>
+        <ul class="dashboard-leyenda">
+          <li>Floreciendo: antes de 48 horas.</li>
+          <li>Marchitándose: desde 48 y antes de 72 horas.</li>
+          <li>Necesita agua: desde 72 horas.</li>
+        </ul>
+        <p>El ahorro inicial no reinicia el contador. Aporta solo si es adecuado para tus finanzas.</p>
+      </details>
     </x-card>
   </div>
 
-  <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px; margin-bottom:16px;">
-
-    {{-- METAS ACTIVAS --}}
+  <div class="dashboard-seccion">
     <x-card titulo="Tus metas activas">
-      <x-slot:acciones>
-        <span role="link" aria-disabled="true" style="font-size:13px; color:var(--texto-secundario); cursor:not-allowed;"
-          title="Metas de ahorro en migración">Ver todas (en migración)</span>
-      </x-slot:acciones>
-
+      <x-slot:acciones><a href="{{ route('metas.index') }}">Ver todas</a></x-slot:acciones>
       @if ($metas->isEmpty())
-        <p style="color:var(--texto-secundario); margin:0;">Aún no tienes metas activas. <span role="link"
-            aria-disabled="true" style="cursor:not-allowed;" title="Metas de ahorro en migración">Crea una cuando el módulo
-            esté disponible</span>.</p>
+        <p class="dashboard-ayuda">Aún no tienes metas activas. <a href="{{ route('metas.create') }}">Crea una meta</a>.</p>
       @else
-        @foreach ($metas as $meta)
-          <div style="margin-bottom:14px;">
-            <div style="display:flex; justify-content:space-between; font-size:14px;">
-              <span>{{ $meta->nombre_meta }}</span>
-              <span style="color:var(--texto-secundario);">{{ $meta->progreso }}%</span>
+        <div class="dashboard-metas-lista">
+          @foreach ($metas as $meta)
+            <div class="dashboard-meta-resumen">
+              <div class="dashboard-meta-encabezado">
+                <strong>{{ $meta->nombre_meta }}</strong>
+                <span>{{ $meta->progreso }}%</span>
+              </div>
+              <x-progress-bar :porcentaje="$meta->progreso" :etiqueta="'Progreso de '.$meta->nombre_meta" />
+              <p class="dashboard-meta-importes"><strong>{{ $dinero($meta->monto_actual) }}</strong> de {{ $dinero($meta->monto_objetivo) }}</p>
             </div>
-            <x-progress-bar :porcentaje="$meta->progreso" />
-          </div>
-        @endforeach
+          @endforeach
+        </div>
       @endif
     </x-card>
+  </div>
 
-    {{-- RECOMENDACIÓN (Recomendación determinista) --}}
-    <x-card titulo="💡 Recomendación para ti (reglas)">
-      <p style="margin:0; font-size:14px;">{{ $recomendacion }}</p>
+  <div class="dashboard-seccion">
+    <x-card titulo="Recomendaciones para ti">
+      <x-slot:acciones><a href="{{ route('analisis.index') }}">Ver análisis completo</a></x-slot:acciones>
+      <p class="dashboard-ayuda">Sugerencias basadas en tus registros financieros y en las reglas internas de Smart Ahorro.</p>
+      @if ($analisis['estado'] !== 'CON_MOVIMIENTOS')
+        <p class="dashboard-contexto" role="status"><strong>Información insuficiente:</strong> no se puede concluir que exista un excedente o déficit real sin registros de ambos tipos de movimiento.</p>
+      @endif
+      <div class="dashboard-recomendaciones-lista">
+        @forelse (array_slice($recomendaciones, 0, 3) as $rec)
+          <article class="dashboard-recomendacion-resumen">
+            <div class="finanzas-encabezado"><h4>{{ $rec['titulo'] }}</h4><x-badge :tipo="$rec['prioridad'] === 'ALTA' ? 'variable' : ($rec['prioridad'] === 'MEDIA' ? 'progreso' : 'neutro')">Prioridad {{ $prioridades[$rec['prioridad']] }}</x-badge></div>
+            <p>{{ $rec['accion'] }}</p>
+            <details class="ahorro-detalle dashboard-explicacion">
+              <summary>¿Por qué esta recomendación?</summary>
+              <p>{{ $rec['explicacion'] }}</p>
+              @if ($rec['evidencias'])
+                <p><strong>Indicadores de respaldo</strong></p>
+                <ul>
+                  @foreach ($rec['evidencias'] as $e)
+                    <li>{{ ucfirst(preg_replace('/(?<=[a-z])(?=[A-Z])/', ' ', $e['indicador'])) }}: {{ $e['unidad'] === 'COP' ? $dinero($e['valor']) : number_format($e['valor'], $e['unidad'] === '%' ? 2 : 0, ',', '.').' '.$e['unidad'] }}</li>
+                  @endforeach
+                </ul>
+              @endif
+            </details>
+          </article>
+        @empty
+          <p>No hay recomendaciones disponibles para el período consultado.</p>
+        @endforelse
+      </div>
+      @if ($advertencias)
+        <details class="ahorro-detalle dashboard-contexto-detalle">
+          <summary>Contexto y limitaciones del análisis ({{ count($advertencias) }})</summary>
+          <ul>
+            @foreach ($advertencias as $aviso)<li>{{ $aviso }}</li>@endforeach
+          </ul>
+        </details>
+      @endif
+      <small class="dashboard-ayuda">Se muestran hasta tres recomendaciones; consulta el análisis para verlas todas.</small>
     </x-card>
   </div>
 
   {{-- ÚLTIMOS MOVIMIENTOS --}}
   <x-card titulo="Últimos movimientos">
+    <x-slot:acciones><a href="{{ route('historial.index') }}">Ver historial</a></x-slot:acciones>
     @if ($movimientos->isEmpty())
       <p style="color:var(--texto-secundario); margin:0;">Sin movimientos recientes.</p>
     @else
+      <div class="tabla-desplazable" role="region" aria-label="Últimos movimientos" tabindex="0">
       <table class="tabla-lista">
         <thead>
           <tr>
-            <th>Fecha</th>
-            <th>Tipo</th>
-            <th>Descripción</th>
-            <th>Monto</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Descripción</th>
+            <th scope="col">Monto</th>
           </tr>
         </thead>
         <tbody>
           @foreach ($movimientos as $m)
             <tr>
-              <td>{{ $fechaVisible($m['fecha']) }}<br /><small>{{ $m['hora'] ?? 'Hora desconocida' }}</small></td>
+              <td>{{ $fechaVisible($m['fecha']) }}<br /><small>{{ $m['hora'] === null ? 'Hora desconocida' : substr($m['hora'], 0, 5) }}</small></td>
               <td><x-badge :tipo="$m['tipo'] === 'Ingreso' ? 'cumplida' : 'variable'">{{ $m['tipo'] }}</x-badge></td>
               <td>{{ $m['descripcion'] ?: '—' }}</td>
               <td class="{{ $m['tipo'] === 'Ingreso' ? 'movimiento-ingreso' : 'movimiento-gasto' }}">
@@ -249,7 +272,9 @@
           @endforeach
         </tbody>
       </table>
+      </div>
     @endif
   </x-card>
 
+<script src="{{ asset('js/dashboard-refresh.js') }}" defer></script>
 @endsection

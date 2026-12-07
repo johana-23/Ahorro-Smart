@@ -4,7 +4,9 @@
 @section('page-subtitle', 'No se muestran saldos estimados como si fueran reales.')
 @section('content')
     <x-card titulo="No fue posible cargar el Dashboard">
-        <p role="alert">{{ $mensaje }}</p>
-        <a href="{{ route('dashboard') }}">Volver a intentar</a>
+        <x-alerta tipo="error">{{ $mensaje }}</x-alerta>
+        <div class="finanzas-acciones">
+            <a class="btn-primario" href="{{ route('dashboard') }}">Volver a intentar</a>
+        </div>
     </x-card>
 @endsection

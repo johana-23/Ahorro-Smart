@@ -32,6 +32,24 @@
   --gasto-fijo: #6366F1;
   --gasto-variable: #F97316;
 
+  /* Colores semánticos: texto y controles, independientes de la marca decorativa. */
+  --texto-exito: #166534;
+  --texto-peligro: #991B1B;
+  --texto-aviso: #92400E;
+  --texto-acento: #4338CA;
+  --texto-marca: #047857;
+  --fondo-exito: #DCFCE7;
+  --fondo-peligro: #FEE2E2;
+  --fondo-aviso: #FEF3C7;
+  --fondo-acento: #E0E7FF;
+  --fondo-neutro: #E2E8F0;
+  --control-borde: #64748B;
+  --control-foco: #047857;
+  --boton-primario: #047857;
+  --boton-primario-hover: #065F46;
+  --boton-peligro: #B91C1C;
+  --boton-peligro-hover: #991B1B;
+  --boton-gradiente: linear-gradient(135deg, #4338CA, #047857);
   --radio: 12px;
   --sombra: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06);
 }
@@ -54,6 +72,20 @@
   --sidebar-activo: #1B2A40;
 
   --planta-necesita-agua: #FB923C;
+  --texto-exito: #86EFAC;
+  --texto-peligro: #FCA5A5;
+  --texto-aviso: #FCD34D;
+  --texto-acento: #C7D2FE;
+  --texto-marca: #6EE7B7;
+  --fondo-exito: #153A2A;
+  --fondo-peligro: #421F2A;
+  --fondo-aviso: #423117;
+  --fondo-acento: #282C57;
+  --fondo-neutro: #243449;
+  --control-borde: #8493A8;
+  --control-foco: #6EE7B7;
+  --boton-primario: #047857;
+  --boton-primario-hover: #065F46;
   --sombra: 0 1px 3px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
@@ -74,12 +106,12 @@ hr {
 }
 
 a {
-  color: var(--acento);
+  color: var(--texto-acento);
 }
 
 /* ---------- Botones ---------- */
 .btn-primario {
-  background: var(--primario);
+  background: var(--boton-primario);
   color: #fff;
   border: none;
   padding: 10px 20px;
@@ -90,12 +122,12 @@ a {
   display: inline-block;
   transition: background 0.15s ease;
 }
-.btn-primario:hover { background: var(--primario-hover); }
+.btn-primario:hover { background: var(--boton-primario-hover); }
 
 .btn-secundario {
   background: transparent;
   color: var(--texto-secundario);
-  border: 1px solid var(--borde);
+  border: 1px solid var(--control-borde);
   padding: 10px 20px;
   border-radius: var(--radio);
   cursor: pointer;
@@ -108,7 +140,7 @@ a {
 }
 
 .btn-gradiente {
-  background: var(--gradiente-marca);
+  background: var(--boton-gradiente);
   color: #fff;
   border: none;
   padding: 12px 24px;
@@ -120,7 +152,7 @@ a {
 }
 
 .btn-peligro {
-  background: var(--semaforo-rojo);
+  background: var(--boton-peligro);
   color: #fff;
   border: none;
   padding: 8px 16px;
@@ -135,16 +167,16 @@ a {
 .campo input, .campo select, .campo textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--borde);
+  border: 1px solid var(--control-borde);
   border-radius: var(--radio);
   font-size: 14px;
   background: var(--superficie);
   color: var(--texto-principal);
 }
 .campo input:focus, .campo select:focus, .campo textarea:focus {
-  outline: none;
-  border-color: var(--primario);
-  box-shadow: 0 0 0 3px rgba(0, 208, 132, 0.15);
+  outline: 2px solid var(--control-foco);
+  outline-offset: 2px;
+  border-color: var(--control-foco);
 }
 
 /* ---------- Tarjetas / tablas ---------- */
@@ -175,10 +207,11 @@ a {
 
 /* ---------- Badges (etiquetas de estado) ---------- */
 .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.badge-fijo { background: rgba(99,102,241,0.14); color: var(--gasto-fijo); }
-.badge-variable { background: rgba(249,115,22,0.14); color: var(--gasto-variable); }
-.badge-cumplida { background: rgba(34,197,94,0.14); color: var(--semaforo-verde); }
-.badge-progreso { background: rgba(99,102,241,0.14); color: var(--acento); }
+.badge-fijo { background: var(--fondo-acento); color: var(--texto-acento); }
+.badge-variable { background: var(--fondo-aviso); color: var(--texto-aviso); }
+.badge-cumplida { background: var(--fondo-exito); color: var(--texto-exito); }
+.badge-progreso { background: var(--fondo-acento); color: var(--texto-acento); }
+.badge-neutro, .badge-cancelada { background: var(--fondo-neutro); color: var(--texto-principal); }
 
 /* ---------- Semáforo financiero ---------- */
 .semaforo-punto { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
@@ -193,39 +226,68 @@ a {
 /* ---------- Planta de ahorro ---------- */
 .planta-card { text-align: center; }
 .planta-emoji { font-size: 56px; line-height: 1; }
-.planta-estado-floreciendo { color: var(--planta-floreciendo); }
-.planta-estado-marchitandose { color: var(--planta-marchitando); }
-.planta-estado-necesita_agua { color: var(--planta-necesita-agua); }
+.planta-estado-floreciendo { color: var(--texto-exito); }
+.planta-estado-marchitandose { color: var(--texto-aviso); }
+.planta-estado-necesita_agua { color: var(--texto-peligro); }
 
 /* ---------- Alertas ---------- */
 .alerta { padding: 12px 16px; border-radius: var(--radio); margin-bottom: 16px; font-size: 14px; }
-.alerta-exito { background: rgba(34,197,94,0.1); color: #15803D; border: 1px solid rgba(34,197,94,0.3); }
-.alerta-error { background: rgba(248,113,113,0.1); color: #B91C1C; border: 1px solid rgba(248,113,113,0.3); }
+.alerta-exito { background: var(--fondo-exito); color: var(--texto-exito); border: 1px solid currentColor; }
+.alerta-error { background: var(--fondo-peligro); color: var(--texto-peligro); border: 1px solid currentColor; }
+.alerta-aviso { background: var(--fondo-aviso); color: var(--texto-aviso); border: 1px solid currentColor; }
+.alerta-info { background: var(--fondo-acento); color: var(--texto-acento); border: 1px solid currentColor; }
+.alerta a { color: inherit; text-decoration: underline; }
+.alerta { overflow-wrap: anywhere; }
 
-:root[data-theme="dark"] .alerta-exito {
-  color: #86EFAC;
-  background: rgba(34, 197, 94, 0.14);
-  border-color: rgba(134, 239, 172, 0.32);
+/* IMP-10-T02: componentes compartidos y navegación por teclado. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--control-foco);
+  outline-offset: 3px;
 }
-:root[data-theme="dark"] .alerta-error {
-  color: #FCA5A5;
-  background: rgba(248, 113, 113, 0.14);
-  border-color: rgba(252, 165, 165, 0.32);
+.btn-peligro:hover { background: var(--boton-peligro-hover); }
+:where(.btn-primario, .btn-secundario, .btn-gradiente, .btn-peligro) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  min-height: 40px;
+  text-align: center;
 }
-/* ---------- Botón de tema en vistas de autenticación ---------- */
-.auth-shell .theme-toggle {
-  background: var(--superficie);
+:where(button, input, select, textarea):disabled { cursor: not-allowed; }
+:where(.btn-primario, .btn-secundario, .btn-gradiente, .btn-peligro):disabled,
+:where(.btn-primario, .btn-secundario, .btn-gradiente, .btn-peligro)[aria-disabled="true"] {
+  background: var(--fondo-neutro);
   color: var(--texto-principal);
-  border: 1px solid var(--borde);
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  border: 1px solid var(--control-borde);
+  cursor: not-allowed;
 }
-.auth-shell .theme-toggle:hover {
-  border-color: var(--primario);
+.campo :where(input, textarea)::placeholder { color: var(--texto-secundario); opacity: 1; }
+.campo :where(input, select, textarea)[aria-invalid="true"] { border-color: var(--texto-peligro); }
+.campo input[type="checkbox"], .campo input[type="radio"] { width: auto; accent-color: var(--boton-primario); }
+.tarjeta { min-width: 0; overflow-wrap: anywhere; }
+.tarjeta-encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.tarjeta-encabezado h3 { margin: 0; font-size: 16px; }
+.tabla-lista :where(th, td) { overflow-wrap: anywhere; }
+.barra-progreso-relleno { background: var(--boton-primario); }
+:root[data-theme="dark"] .barra-progreso-relleno { background: var(--primario); }
+@media (max-width: 480px) { .tarjeta { padding: 14px; } }
+@media (prefers-reduced-motion: reduce) {
+  .btn-primario, .btn-gradiente, .btn-secundario, .btn-peligro, .barra-progreso-relleno,
+  .theme-toggle, .movimientos-tab { transition: none; }
+}
+
+/* IMP-10-T03: controles de formularios y valores de solo lectura. */
+.campo :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+.campo :where(input[type="date"], input[type="time"], input[type="number"]) { font-variant-numeric: tabular-nums; }
+.campo :where(input, textarea)[readonly], .campo :where(input, select, textarea):disabled {
+  background: var(--fondo-neutro); color: var(--texto-principal);
+}
+.campo input[type="file"]::file-selector-button {
+  background: var(--superficie); color: var(--texto-principal);
+  border: 1px solid var(--control-borde); border-radius: 6px;
+  padding: 6px 10px; margin-inline-end: 8px; cursor: pointer;
+}
+.campo .currency-preview { margin: 6px 0 0; color: var(--texto-secundario); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.campo .currency-preview[hidden] { display: none; }
+.campo .campo-error { color: var(--texto-peligro); margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .campo :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; }
 }

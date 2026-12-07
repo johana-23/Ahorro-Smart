@@ -6,4 +6,5 @@ import java.time.LocalDate;
 public record PerfilResponse(Long usuarioId, String nombreUsuario, String email,
         BigDecimal ingresosAproximados, BigDecimal gastosMensuales,
         BigDecimal dineroBolsilloEstimado, BigDecimal saldoActual,
-        LocalDate fechaReferencia) {}
+        LocalDate fechaReferencia, BigDecimal compromisosMensuales,
+        CapacidadAhorroResponse capacidadAhorro) {}

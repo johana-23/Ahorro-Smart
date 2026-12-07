@@ -5,9 +5,9 @@
   @elseif ($saldo['saldoActual'] === null)
     <p>Saldo disponible no calculable con la información actual. Revisa los movimientos históricos sin hora.</p>
   @else
-    <p style="font-size:1.4rem;font-weight:600;">${{ number_format($saldo['saldoActual'], 2, ',', '.') }}</p>
+    <p class="{{ $saldo['saldoActual'] < 0 ? 'monto-negativo' : '' }}" style="font-size:1.4rem;font-weight:600;">${{ number_format($saldo['saldoActual'], 2, ',', '.') }}</p>
     @if ($saldo['saldoActual'] < 0)
-      <p>Tu saldo disponible es negativo. No se permiten operaciones que lo empeoren.</p>
+      <x-alerta tipo="aviso">Tu saldo disponible es negativo. No se permiten operaciones que lo empeoren.</x-alerta>
     @endif
   @endif
   @if ($saldo['fechaReferencia'] !== null)

@@ -18,6 +18,7 @@ class PerfilRequest extends FormRequest
             'nombre' => ['required', 'string', 'min:4', 'max:100'],
             'ingresos_aproximados' => $importe,
             'gastos_mensuales' => $importe,
+            'compromisos_mensuales' => array_merge(['sometimes', 'nullable'], array_slice($importe, 1)),
         ];
     }
 
@@ -30,6 +31,7 @@ class PerfilRequest extends FormRequest
             'nombre.max' => 'El nombre debe tener máximo 100 caracteres.',
             'ingresos_aproximados.*' => 'Ingresa un importe de ingresos entre 0 y 9.999.999.999,99 COP, con máximo dos decimales.',
             'gastos_mensuales.*' => 'Ingresa un importe de gastos entre 0 y 9.999.999.999,99 COP, con máximo dos decimales.',
+            'compromisos_mensuales.*' => 'Ingresa compromisos entre 0 y 9.999.999.999,99 COP, con máximo dos decimales.',
         ];
     }
 }

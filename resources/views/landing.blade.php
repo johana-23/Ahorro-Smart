@@ -3,11 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      document.documentElement.setAttribute('data-theme', localStorage.getItem('smart-ahorro-theme') || 'light');
-    </script>
+    @include('partials.theme-init')
     <title>Smart Ahorro — Gestión y planificación financiera inteligente</title>
-    <meta name="description" content="Administra ingresos y gastos, analiza tu situación financiera, planifica metas de ahorro, consulta reportes y recibe recomendaciones orientativas con IA." />
+    <meta name="description" content="Administra ingresos y gastos, analiza tu situación financiera, planifica metas de ahorro, consulta reportes y recibe recomendaciones financieras orientativas." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
@@ -26,10 +24,7 @@
           <span>Smart Ahorro</span>
         </div>
         <div class="landing-nav-links">
-          <button type="button" class="theme-toggle" data-theme-toggle aria-label="Cambiar tema">
-            <i class="fa-solid fa-moon" data-theme-icon></i>
-            <span data-theme-text>Modo oscuro</span>
-          </button>
+          @include('partials.theme-toggle')
           <a href="{{ route('login') }}" class="link">Iniciar sesión</a>
           <a href="{{ route('register') }}" class="btn-primario">Crear cuenta</a>
         </div>
@@ -41,7 +36,7 @@
           <p class="sub">
             Smart Ahorro registra tus ingresos y gastos, analiza tu situación financiera,
             calcula planes de ahorro para tus metas y apoya tu seguimiento con semáforo
-            financiero, planta de ahorro y recomendaciones orientativas con IA.
+            financiero, planta de ahorro y recomendaciones financieras orientativas.
           </p>
           <div class="landing-cta-group">
             <a href="{{ route('register') }}" class="btn-primario">Crear cuenta gratis</a>
@@ -51,7 +46,7 @@
         </div>
 
         <div>
-          <div class="landing-grafico">
+          <div class="landing-grafico" aria-hidden="true">
             <div class="landing-barra b1"></div>
             <div class="landing-barra b2"></div>
             <div class="landing-barra b3"></div>
@@ -79,7 +74,7 @@
           <div class="landing-paso">
             <p class="num">Paso 3</p>
             <h3>Cuida tu constancia</h3>
-            <p>Tu planta de ahorro, tu semáforo financiero y las recomendaciones con IA acompañan tus hábitos de ahorro.</p>
+            <p>Tu planta de ahorro, tu semáforo financiero y las recomendaciones financieras acompañan tus hábitos de ahorro.</p>
           </div>
         </div>
       </section>
@@ -93,7 +88,7 @@
             <div class="barra" style="background:var(--semaforo-verde);"></div>
             <div>
               <h3>Semáforo financiero</h3>
-              <p>Un vistazo te dice si tu ahorro acumulado cubre tus próximos meses de gastos: verde, amarillo o rojo.</p>
+              <p>Un vistazo te dice si tu ahorro acumulado cubre tus próximos meses de gastos: verde, amarillo o rojo, o indeterminado si falta información.</p>
             </div>
           </div>
           <div class="landing-feature">
@@ -113,8 +108,8 @@
           <div class="landing-feature">
             <div class="barra" style="background:var(--texto-principal);"></div>
             <div>
-              <h3>Reportes y recomendaciones con IA</h3>
-              <p>Reportes e indicadores de tus hábitos de gasto junto con recomendaciones orientativas generadas con IA a partir de datos calculados por el sistema.</p>
+              <h3>Reportes y recomendaciones financieras</h3>
+              <p>Reportes e indicadores de tus hábitos de gasto junto con recomendaciones orientativas basadas en indicadores calculados por el sistema.</p>
             </div>
           </div>
         </div>
@@ -123,7 +118,7 @@
       <section class="landing-cta-final">
         <div>
           <h2>Empieza a ahorrar con constancia</h2>
-          <p>Crear tu cuenta toma menos de un minuto.</p>
+          <p>Crea tu cuenta para comenzar a organizar tus finanzas.</p>
         </div>
         <a href="{{ route('register') }}" class="btn-primario">Crear cuenta gratis</a>
       </section>

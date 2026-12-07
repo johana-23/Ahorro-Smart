@@ -25,7 +25,8 @@ class PerfilIntegrationTest extends TestCase
     {
         return ['usuarioId'=>123, 'nombreUsuario'=>'Usuario Perfil', 'email'=>'perfil@example.invalid',
             'ingresosAproximados'=>2000000.10, 'gastosMensuales'=>1200000.05, 'dineroBolsilloEstimado'=>800000.05,
-            'saldoActual'=>550000.25, 'fechaReferencia'=>'2026-12-01'];
+            'saldoActual'=>550000.25, 'fechaReferencia'=>'2026-12-01',
+            'compromisosMensuales'=>200000, 'capacidadAhorro'=>['capacidadMensual'=>600000.05,'estado'=>'POSITIVA']];
     }
 
     private function entrada(): array
@@ -52,6 +53,7 @@ class PerfilIntegrationTest extends TestCase
             ->assertSee('Usuario Perfil')->assertSee('perfil@example.invalid')
             ->assertSee('Planificación financiera')->assertSee('Ingresos mensuales aproximados')
             ->assertSee('Gastos mensuales aproximados')->assertSee('No modifican tu saldo disponible.')
+            ->assertSee('Compromisos financieros adicionales al mes')->assertSee('600.000,05')
             ->assertSee('value="2000000.1"', false)->assertSee('value="1200000.05"', false)
             ->assertDontSee('Dinero de bolsillo')->assertDontSee('800.000,05')->assertDontSee('550.000,25')
             ->assertSee('Saldo inicial configurado')->assertSee('Consultar o corregir saldo inicial')
@@ -66,7 +68,8 @@ class PerfilIntegrationTest extends TestCase
     public function test_perfil_missing_data_is_not_zero(): void
     {
         $d = $this->datos();
-        foreach (['ingresosAproximados','gastosMensuales','dineroBolsilloEstimado','saldoActual','fechaReferencia'] as $k) $d[$k] = null;
+        foreach (['ingresosAproximados','gastosMensuales','dineroBolsilloEstimado','saldoActual','fechaReferencia','compromisosMensuales'] as $k) $d[$k] = null;
+        $d['capacidadAhorro'] = ['capacidadMensual'=>null,'estado'=>'INCOMPLETA'];
         $this->fakePerfil($d);
         $response = $this->withSession($this->sesion())->get('/perfil')->assertOk()
             ->assertSee('Registrar saldo inicial')->assertSee('¿Cuánto dinero tienes disponible actualmente')
@@ -114,6 +117,38 @@ class PerfilIntegrationTest extends TestCase
                 'nombre'=>'Nombre actualizado','ingresosAproximados'=>'2000000.10','gastosMensuales'=>'1200000.05']);
     }
 
+    public function test_perfil_sends_explicit_zero_commitments(): void
+    {
+        $this->fakePerfil(array_replace($this->datos(), ['compromisosMensuales'=>0,
+            'capacidadAhorro'=>['capacidadMensual'=>800000.05,'estado'=>'POSITIVA']]));
+        $this->withSession($this->sesion())->post('/perfil', $this->entrada() + ['compromisos_mensuales'=>'0'])
+            ->assertRedirect(route('perfil.edit'))->assertSessionHas('status');
+        Http::assertSent(fn($r) => str_ends_with($r->url(), '/perfil') && $r->method() === 'POST'
+            && ($r->data()['compromisosMensuales'] ?? null) === '0');
+    }
+
+    public function test_perfil_rejects_negative_commitments(): void
+    {
+        $this->fakePerfil($this->datos());
+        $this->withSession($this->sesion())->from('/perfil')->post('/perfil', $this->entrada() + ['compromisos_mensuales'=>'-1'])
+            ->assertRedirect('/perfil')->assertSessionHasErrors('compromisos_mensuales');
+        Http::assertNotSent(fn($r) => str_ends_with($r->url(), '/perfil'));
+    }
+
+    public function test_perfil_displays_incomplete_capacity_without_inventing_zero(): void
+    {
+        $this->fakePerfil(array_replace($this->datos(), ['compromisosMensuales'=>null,
+            'capacidadAhorro'=>['capacidadMensual'=>null,'estado'=>'INCOMPLETA']]));
+        $this->withSession($this->sesion())->get('/perfil')->assertOk()
+            ->assertSee('Estimación incompleta')->assertDontSee('600.000,05');
+    }
+
+    public function test_perfil_rejects_invalid_capacity_contract(): void
+    {
+        $this->fakePerfil(array_replace($this->datos(), ['capacidadAhorro'=>['capacidadMensual'=>-1,'estado'=>'POSITIVA']]));
+        $this->withSession($this->sesion())->get('/perfil')->assertStatus(502);
+    }
+
     public function test_perfil_rejects_invalid_input_before_api_write(): void
     {
         $this->fakePerfil($this->datos());
@@ -158,9 +193,9 @@ class PerfilIntegrationTest extends TestCase
         $this->withSession($this->sesion())->post('/perfil',$this->entrada())->assertStatus(503)->assertSee('No fue posible confirmar');
     }
 
-    public function test_other_modules_remain_blocked(): void
+    public function test_reportes_requiere_autenticacion(): void
     {
-        $this->get('/metas')->assertStatus(503);
+        $this->get('/reportes')->assertRedirect(route('login'));
         Http::assertNothingSent();
     }
 }

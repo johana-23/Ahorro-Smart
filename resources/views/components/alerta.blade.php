@@ -1,5 +1,3 @@
-{{--
-  Uso: <x-alerta tipo="exito">Guardado correctamente</x-alerta>
---}}
 @props(['tipo' => 'exito'])
-<div class="alerta alerta-{{ $tipo }}">{{ $slot }}</div>
+@php($tipo = in_array($tipo, ['exito', 'error', 'aviso', 'info'], true) ? $tipo : 'info')
+<div {{ $attributes->class(['alerta', 'alerta-'.$tipo])->merge(['role' => $tipo === 'error' ? 'alert' : 'status']) }}>{{ $slot }}</div>

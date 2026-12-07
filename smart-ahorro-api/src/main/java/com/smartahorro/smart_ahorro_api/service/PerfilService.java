@@ -18,11 +18,14 @@ public class PerfilService {
     private final UserRepository usuarios;
     private final PerfilRepository perfiles;
     private final SaldoDisponibleService saldos;
+    private final CapacidadAhorroService capacidades;
 
-    public PerfilService(UserRepository usuarios, PerfilRepository perfiles, SaldoDisponibleService saldos) {
+    public PerfilService(UserRepository usuarios, PerfilRepository perfiles, SaldoDisponibleService saldos,
+            CapacidadAhorroService capacidades) {
         this.usuarios = usuarios;
         this.perfiles = perfiles;
         this.saldos = saldos;
+        this.capacidades = capacidades;
     }
 
     @Transactional(readOnly = true)
@@ -41,6 +44,7 @@ public class PerfilService {
         } else {
             perfil.actualizarEstimaciones(datos.ingresosAproximados(), datos.gastosMensuales());
         }
+        perfil.actualizarCompromisos(datos.compromisosMensuales());
         usuario.actualizarNombre(datos.nombre());
         // Usuario gestionado por JPA: nombre y perfil se confirman en una única transacción.
         perfiles.saveAndFlush(perfil);
@@ -53,7 +57,8 @@ public class PerfilService {
                 perfil == null ? null : perfil.getIngresosAproximados(),
                 perfil == null ? null : perfil.getGastosMensuales(),
                 perfil == null ? null : perfil.getDineroBolsilloEstimado(),
-                saldo.monto(), saldo.fechaReferencia());
+                saldo.monto(), saldo.fechaReferencia(),
+                perfil == null ? null : perfil.getCompromisosMensuales(), capacidades.calcular(perfil));
     }
 
     private static ResponseStatusException sesionInvalida() {

@@ -13,9 +13,10 @@
     @if ($gastos->isEmpty())
       <p style="color:var(--texto-secundario);">Todavía no has registrado ningún gasto.</p>
     @else
+      <div class="tabla-desplazable" role="region" aria-label="Lista de gastos" tabindex="0">
       <table class="tabla-lista">
         <thead>
-          <tr><th>Fecha</th><th>Descripción</th><th>Categoría</th><th>Tipo</th><th>Monto</th><th></th></tr>
+          <tr><th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col">Categoría</th><th scope="col">Tipo</th><th scope="col">Monto</th><th scope="col">Acciones</th></tr>
         </thead>
         <tbody>
           @foreach ($gastos as $gasto)
@@ -24,20 +25,21 @@
               <td>{{ $gasto->descripcion ?: '—' }}</td>
               <td>{{ $gasto->categoria->nombre_categoria ?? '—' }}</td>
               <td><x-badge :tipo="$gasto->tipo_gasto">{{ ucfirst($gasto->tipo_gasto) }}</x-badge></td>
-              <td style="color: var(--semaforo-rojo); font-weight:600;">- ${{ number_format($gasto->monto, 0, ',', '.') }}</td>
-              <td style="text-align:right; white-space:nowrap;">
-                <a href="{{ route('gastos.edit', $gasto) }}" title="Editar"><i class="fa-regular fa-pen-to-square"></i></a>
+              <td class="movimiento-monto gasto">- ${{ number_format($gasto->monto, 2, ',', '.') }}</td>
+              <td><div class="movimiento-acciones">
+                <a href="{{ route('gastos.edit', $gasto) }}" class="btn-secundario" title="Editar" aria-label="Editar movimiento"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i><span>Editar</span></a>
                 &nbsp;
                 <form action="{{ route('gastos.destroy', $gasto) }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Eliminar este gasto?');">
                   @csrf @method('DELETE')
-                  <button type="submit" style="border:none;background:none;cursor:pointer;color:var(--semaforo-rojo);" title="Eliminar"><i class="fa-regular fa-trash-can"></i></button>
+                  <button type="submit" class="btn-secundario" title="Eliminar" aria-label="Eliminar movimiento"><i class="fa-regular fa-trash-can" aria-hidden="true"></i><span>Eliminar</span></button>
                 </form>
-              </td>
+              </div></td>
             </tr>
           @endforeach
         </tbody>
       </table>
-      <div style="margin-top:16px;">{{ $gastos->links() }}</div>
+      </div>
+      @include('partials.paginacion-movimientos', ['paginador' => $gastos])
     @endif
   </x-card>
 @endsection

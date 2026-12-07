@@ -6,11 +6,11 @@ return [
 
 
 
-    'driver' => env('SESSION_DRIVER', 'file'),
+    'driver' => env('APP_ENV') === 'testing' ? 'array' : 'file',
 
     // Serializa solicitudes de una sesión para evitar renovar dos veces el mismo refresh token.
     'block' => true,
-    'block_store' => env('SESSION_BLOCK_STORE', 'file'),
+    'block_store' => env('APP_ENV') === 'testing' ? 'array' : 'file',
     'block_lock_seconds' => 30,
     'block_wait_seconds' => 30,
 
@@ -22,20 +22,20 @@ return [
 
   
 
-    'encrypt' => env('SESSION_ENCRYPT', true),
+    'encrypt' => true,
 
    
 
     'files' => storage_path('framework/sessions'),
 
 
-    'connection' => env('SESSION_CONNECTION'),
+    'connection' => null,
 
 
     'table' => env('SESSION_TABLE', 'sessions'),
 
 
-    'store' => env('SESSION_STORE'),
+    'store' => null,
 
  
 
@@ -61,7 +61,7 @@ return [
 
    
 
-    'http_only' => env('SESSION_HTTP_ONLY', true),
+    'http_only' => true,
 
    
 

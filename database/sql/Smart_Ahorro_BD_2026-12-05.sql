@@ -1,4 +1,5 @@
 -- SMART AHORRO | ESQUEMA CONSOLIDADO | 2026-12-05 | Revision T01 Ingresos y Gastos
+
 -- Instalaciones NUEVAS en una base vacia (MySQL 8.0.16+).
 -- NO usar para actualizar instalaciones existentes: CREATE IF NOT EXISTS
 -- tablas de autenticacion pertenecen a la API Spring Boot, no al framework Laravel.
@@ -131,9 +132,12 @@ CREATE TABLE IF NOT EXISTS `smart_ahorro_ia`.`perfil` (
   `idperfil` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `ingresos_aproximados` DECIMAL(12,2) NOT NULL DEFAULT '0.00',
   `gastos_mensuales` DECIMAL(12,2) NOT NULL DEFAULT '0.00',
+  `compromisos_mensuales` DECIMAL(12,2) NULL DEFAULT NULL,
   `usuario_idusuario` BIGINT UNSIGNED NOT NULL,
   PRIMARY KEY (`idperfil`),
   UNIQUE INDEX `uq_perfil_usuario` (`usuario_idusuario` ASC),
+  CONSTRAINT `chk_perfil_compromisos_no_negativos`
+    CHECK (`compromisos_mensuales` IS NULL OR `compromisos_mensuales` >= 0),
   CONSTRAINT `fk_perfil_usuario`
     FOREIGN KEY (`usuario_idusuario`)
     REFERENCES `smart_ahorro_ia`.`users` (`id`)
@@ -246,7 +250,7 @@ CREATE TABLE IF NOT EXISTS analisis_financiero (
     total_gastos DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     gastos_fijos DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     gastos_variables DECIMAL(12,2) NOT NULL DEFAULT 0.00,
-    capacidad_ahorro DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    capacidad_ahorro DECIMAL(12,2) NULL DEFAULT NULL,
     fecha_analisis DATETIME NOT NULL,
     PRIMARY KEY (idanalisis),
     INDEX idx_analisis_usuario_fecha (usuario_idusuario, fecha_analisis),
@@ -414,7 +418,7 @@ CREATE TABLE IF NOT EXISTS auth_rate_limits (
 CREATE TABLE IF NOT EXISTS smart_ahorro_ia.solicitud_movimiento (
     usuario_idusuario BIGINT UNSIGNED NOT NULL,
     clave_idempotencia CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-    tipo_movimiento ENUM('ingreso', 'gasto') NOT NULL,
+    tipo_movimiento ENUM('ingreso', 'gasto', 'meta', 'plan') NOT NULL,
     hash_solicitud CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     movimiento_id BIGINT UNSIGNED NOT NULL,
     fecha_confirmacion DATETIME(6) NOT NULL,

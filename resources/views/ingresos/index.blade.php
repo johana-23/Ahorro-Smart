@@ -13,29 +13,31 @@
     @if ($ingresos->isEmpty())
       <p style="color:var(--texto-secundario);">Todavía no has registrado ningún ingreso.</p>
     @else
+      <div class="tabla-desplazable" role="region" aria-label="Lista de ingresos" tabindex="0">
       <table class="tabla-lista">
         <thead>
-          <tr><th>Fecha</th><th>Descripción</th><th>Monto</th><th></th></tr>
+          <tr><th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col">Monto</th><th scope="col">Acciones</th></tr>
         </thead>
         <tbody>
           @foreach ($ingresos as $ingreso)
             <tr>
               <td>{{ $ingreso->fecha_ingreso->format('d/m/Y') }}</td>
               <td>{{ $ingreso->descripcion ?: '—' }}</td>
-              <td style="color: var(--semaforo-verde); font-weight:600;">+ ${{ number_format($ingreso->monto, 0, ',', '.') }}</td>
-              <td style="text-align:right; white-space:nowrap;">
-                <a href="{{ route('ingresos.edit', $ingreso) }}" title="Editar"><i class="fa-regular fa-pen-to-square"></i></a>
+              <td class="movimiento-monto ingreso">+ ${{ number_format($ingreso->monto, 2, ',', '.') }}</td>
+              <td><div class="movimiento-acciones">
+                <a href="{{ route('ingresos.edit', $ingreso) }}" class="btn-secundario" title="Editar" aria-label="Editar movimiento"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i><span>Editar</span></a>
                 &nbsp;
                 <form action="{{ route('ingresos.destroy', $ingreso) }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Eliminar este ingreso?');">
                   @csrf @method('DELETE')
-                  <button type="submit" style="border:none;background:none;cursor:pointer;color:var(--semaforo-rojo);" title="Eliminar"><i class="fa-regular fa-trash-can"></i></button>
+                  <button type="submit" class="btn-secundario" title="Eliminar" aria-label="Eliminar movimiento"><i class="fa-regular fa-trash-can" aria-hidden="true"></i><span>Eliminar</span></button>
                 </form>
-              </td>
+              </div></td>
             </tr>
           @endforeach
         </tbody>
       </table>
-      <div style="margin-top:16px;">{{ $ingresos->links() }}</div>
+      </div>
+      @include('partials.paginacion-movimientos', ['paginador' => $ingresos])
     @endif
   </x-card>
 @endsection

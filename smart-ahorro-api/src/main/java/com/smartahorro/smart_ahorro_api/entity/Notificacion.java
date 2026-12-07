@@ -28,6 +28,23 @@ public class Notificacion {
     @Column(name = "usuario_idusuario", nullable = false)
     private Long usuarioId;
 
+    @Column(name = "clave_deduplicacion", length = 120)
+    private String claveDeduplicacion;
+
+    public Notificacion(long usuarioId, String mensaje, String tipoNotificacion,
+            LocalDateTime fechaEnvio, String claveDeduplicacion) {
+        this.usuarioId = usuarioId;
+        this.mensaje = mensaje;
+        this.tipoNotificacion = tipoNotificacion;
+        this.fechaEnvio = fechaEnvio;
+        this.claveDeduplicacion = claveDeduplicacion;
+        this.estado = "no_leida";
+    }
+
+    public void marcarLeida() {
+        this.estado = "leida";
+    }
+
     protected Notificacion() {
     }
 

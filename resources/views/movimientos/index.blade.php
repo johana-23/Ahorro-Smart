@@ -5,20 +5,18 @@
 @section('page-subtitle', 'Administra tus ingresos y gastos desde un mismo lugar.')
 
 @section('content')
-  <div class="movimientos-tabs" role="tablist" aria-label="Secciones de movimientos">
+  <nav class="movimientos-tabs" aria-label="Secciones de movimientos">
     <a href="{{ route('movimientos.index', ['tab' => 'ingresos']) }}"
-       role="tab"
-       aria-selected="{{ $tab === 'ingresos' ? 'true' : 'false' }}"
+       @if ($tab === 'ingresos') aria-current="page" @endif
        class="movimientos-tab {{ $tab === 'ingresos' ? 'active' : '' }}">
       <i class="fa-solid fa-circle-arrow-up"></i> Ingresos
     </a>
     <a href="{{ route('movimientos.index', ['tab' => 'gastos']) }}"
-       role="tab"
-       aria-selected="{{ $tab === 'gastos' ? 'true' : 'false' }}"
+       @if ($tab === 'gastos') aria-current="page" @endif
        class="movimientos-tab {{ $tab === 'gastos' ? 'active' : '' }}">
       <i class="fa-solid fa-circle-arrow-down"></i> Gastos
     </a>
-  </div>
+  </nav>
 
   @include('movimientos.saldo')
   @if ($errors->any())
@@ -35,11 +33,11 @@
     @if ($movimientos->isEmpty())
       <p style="color:var(--texto-secundario);">No hay movimientos en esta página.</p>
     @else
-      <div style="overflow-x:auto;">
+      <div class="tabla-desplazable" role="region" aria-label="Lista de movimientos" tabindex="0">
       <table class="tabla-lista">
-        <thead><tr><th>Fecha y hora</th><th>Descripción</th>
-          @if ($tab === 'ingresos')<th>Origen</th>@else<th>Categoría</th><th>Tipo</th>@endif
-          <th>Monto</th><th>Acciones</th></tr></thead>
+        <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Descripción</th>
+          @if ($tab === 'ingresos')<th scope="col">Origen</th>@else<th scope="col">Categoría</th><th scope="col">Tipo</th>@endif
+          <th scope="col">Monto</th><th scope="col">Acciones</th></tr></thead>
         <tbody>
           @foreach ($movimientos as $m)
             <tr>
@@ -47,20 +45,20 @@
               <td>{{ $m['descripcion'] ?: '—' }}</td>
               @if ($tab === 'ingresos')<td>{{ $m['origenIngreso'] ?? '—' }}</td>
               @else<td>{{ $m['categoriaNombre'] }}</td><td><x-badge :tipo="$m['tipoGasto']">{{ ucfirst($m['tipoGasto']) }}</x-badge></td>@endif
-              <td style="color:var(--semaforo-{{ $tab === 'ingresos' ? 'verde' : 'rojo' }});font-weight:600;white-space:nowrap;">{{ $tab === 'ingresos' ? '+' : '-' }} ${{ number_format($m['monto'], 2, ',', '.') }}</td>
-              <td style="text-align:right;white-space:nowrap;">
-                <a href="{{ route($tab.'.edit', $m['id']) }}" title="Editar" aria-label="Editar movimiento"><i class="fa-regular fa-pen-to-square"></i></a>
+              <td class="movimiento-monto {{ $tab === 'ingresos' ? 'ingreso' : 'gasto' }}">{{ $tab === 'ingresos' ? '+' : '-' }} ${{ number_format($m['monto'], 2, ',', '.') }}</td>
+              <td><div class="movimiento-acciones">
+                <a href="{{ route($tab.'.edit', $m['id']) }}" class="btn-secundario" title="Editar" aria-label="Editar movimiento"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i><span>Editar</span></a>
                 <form action="{{ route($tab.'.destroy', $m['id']) }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Eliminar este movimiento? Se recalculará el saldo disponible.');">
                   @csrf @method('DELETE')
-                  <button type="submit" style="border:none;background:none;cursor:pointer;color:var(--semaforo-rojo);" title="Eliminar" aria-label="Eliminar movimiento"><i class="fa-regular fa-trash-can"></i></button>
+                  <button type="submit" class="btn-secundario" title="Eliminar" aria-label="Eliminar movimiento"><i class="fa-regular fa-trash-can" aria-hidden="true"></i><span>Eliminar</span></button>
                 </form>
-              </td>
+              </div></td>
             </tr>
           @endforeach
         </tbody>
       </table>
       </div>
     @endif
-    <div style="margin-top:16px;">{{ $movimientos->links() }}</div>
+    @include('partials.paginacion-movimientos', ['paginador' => $movimientos])
   </x-card>
 @endsection
