@@ -5,7 +5,15 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "notificacion")
+@Table(
+    name = "notificacion",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_notificacion_usuario_clave",
+            columnNames = {"usuario_idusuario", "clave_deduplicacion"}
+        )
+    }
+)
 public class Notificacion {
 
     @Id
@@ -28,8 +36,27 @@ public class Notificacion {
     @Column(name = "usuario_idusuario", nullable = false)
     private Long usuarioId;
 
+    @Column(name = "clave_deduplicacion", length = 120)
+    private String claveDeduplicacion;
+
     protected Notificacion() {
     }
+
+    public Notificacion(
+        String mensaje,
+        String tipoNotificacion,
+        LocalDateTime fechaEnvio,
+        String estado,
+        Long usuarioId,
+        String claveDeduplicacion
+) {
+    this.mensaje = mensaje;
+    this.tipoNotificacion = tipoNotificacion;
+    this.fechaEnvio = fechaEnvio;
+    this.estado = estado;
+    this.usuarioId = usuarioId;
+    this.claveDeduplicacion = claveDeduplicacion;
+}
 
     public Long getId() {
         return id;
@@ -53,5 +80,9 @@ public class Notificacion {
 
     public Long getUsuarioId() {
         return usuarioId;
+    }
+
+    public String getClaveDeduplicacion() {
+        return claveDeduplicacion;
     }
 }
