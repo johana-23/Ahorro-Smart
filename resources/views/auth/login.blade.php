@@ -4,21 +4,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script>
-    document.documentElement.setAttribute('data-theme', localStorage.getItem('smart-ahorro-theme') || 'light');
-  </script>
+  @include('partials.theme-init')
   <title>Iniciar sesión - Smart Ahorro</title>
   <link rel="stylesheet" href="{{ asset('css/theme.css') }}" />
   <link rel="stylesheet" href="{{ asset('css/layout.css') }}" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" />
+
 </head>
 
 <body>
-  <div class="auth-shell">
+  <div class="auth-theme-bar">
+    @include('partials.theme-toggle')
+  </div>
+  <main class="auth-shell">
     <div class="auth-panel">
       <div class="auth-box">
         <div class="auth-brand">
-          <img src="{{ asset('img/logo-pagina.png') }}" alt="logo-pagina" />
+          <img src="{{ asset('img/logo-pagina.png') }}" alt="Smart Ahorro" />
           <h2>Smart <span>Ahorro</span></h2>
           <p>Crea tu futuro, alcanza tus metas</p>
         </div>
@@ -31,14 +32,16 @@
 
           <div class="campo">
             <label for="email">Correo electrónico</label>
-            <input type="email" id="email" name="email" placeholder="Correo electrónico" value="{{ old('email') }}"
-              required />
+            <input type="email" id="email" name="email" @error('email') aria-invalid="true" aria-describedby="auth-errors" @enderror placeholder="Correo electrónico" value="{{ old('email') }}"
+              required autocomplete="email" />
           </div>
 
-          <div class="campo campo-password">
+          <div class="campo">
             <label for="password">Contraseña</label>
-            <input type="password" id="password" name="password" placeholder="Contraseña" required />
-            <i class="bi bi-eye-fill toggle-password" data-target="password"></i>
+            <div class="password-control">
+              <input type="password" id="password" name="password" @error('password') aria-invalid="true" aria-describedby="auth-errors" @enderror placeholder="Contraseña" autocomplete="current-password" required />
+              <button type="button" class="btn-secundario toggle-password" data-password-toggle aria-controls="password" aria-label="Mostrar contraseña" aria-pressed="false" hidden>Mostrar</button>
+            </div>
           </div>
 
           <a href="{{ route('password.request') }}" class="auth-forgot">¿Olvidaste la contraseña?</a>
@@ -48,7 +51,7 @@
           @endif
 
           @if ($errors->any())
-            <x-alerta tipo="error">
+            <x-alerta tipo="error" id="auth-errors">
               @foreach ($errors->all() as $error) {{ $error }}<br /> @endforeach
             </x-alerta>
           @endif
@@ -64,20 +67,8 @@
     <div class="auth-image">
       <img src="{{ asset('img/imagen-principal.png') }}" alt="Aplicación Smart ahorro" />
     </div>
-  </div>
-
-  <script>
-    document.querySelectorAll('.toggle-password').forEach((icon) => {
-      icon.addEventListener('click', () => {
-        const input = document.getElementById(icon.dataset.target);
-        const showing = input.type === 'text';
-        input.type = showing ? 'password' : 'text';
-        icon.classList.toggle('bi-eye-fill', showing);
-        icon.classList.toggle('bi-eye-slash-fill', !showing);
-      });
-    });
-  </script>
-  <script src="{{ asset('js/theme.js') }}"></script>
+  </main>
+  <script src="{{ asset('js/theme-and-currency.js') }}"></script>
 </body>
 
 </html>

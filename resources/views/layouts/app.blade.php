@@ -5,12 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>@yield('title', 'Smart Ahorro')</title>
-  <script>
-    (() => {
-      const savedTheme = localStorage.getItem('smart-ahorro-theme') || 'light';
-      document.documentElement.setAttribute('data-theme', savedTheme);
-    })();
-  </script>
+  @include('partials.theme-init')
   <link rel="stylesheet" href="{{ asset('css/theme.css') }}" />
   <link rel="stylesheet" href="{{ asset('css/layout.css') }}" />
   @yield('extra-css')
@@ -19,8 +14,15 @@
 </head>
 
 <body>
+  <a class="skip-content" href="#contenido-principal">Saltar al contenido</a>
   <div class="dashboard">
-    <aside class="sidebar">
+    <div class="mobile-navigation" data-mobile-navigation hidden>
+      <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="menu-principal">
+        <span aria-hidden="true">☰</span> <span>Menú</span>
+      </button>
+      <span class="mobile-brand">Smart Ahorro</span>
+    </div>
+    <aside class="sidebar" id="menu-principal">
       <div class="logo">
         <img src="{{ asset('img/logo-pagina.png') }}" alt="logo-pagina" />
         <div>
@@ -29,34 +31,33 @@
         </div>
       </div>
 
-      <nav>
-        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">
-          <i class="fa-solid fa-house"></i> Dashboard
+      <nav aria-label="Navegación principal">
+        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
+          <i class="fa-solid fa-house" aria-hidden="true"></i> Dashboard
         </a>
-        <a href="{{ route('perfil.edit') }}" class="{{ request()->routeIs('perfil.*') ? 'active' : '' }}">
+        <a href="{{ route('perfil.edit') }}" class="{{ request()->routeIs('perfil.*') ? 'active' : '' }}" @if (request()->routeIs('perfil.*')) aria-current="page" @endif>
           <i class="fa-regular fa-user" aria-hidden="true"></i> Mi Perfil
         </a>
         <a href="{{ route('movimientos.index') }}"
-          class="{{ request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*') ? 'active' : '' }}">
+          class="{{ request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*') ? 'active' : '' }}" @if (request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*')) aria-current="page" @endif>
           <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos
         </a>
-        {{-- Módulos bloqueados por BlockLegacyModules hasta completar su migración. --}}
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas de ahorro (en migración)
+        <a href="{{ route('metas.index') }}" class="{{ request()->routeIs('metas.*', 'planes.*') ? 'active' : '' }}" @if (request()->routeIs('metas.*', 'planes.*')) aria-current="page" @endif>
+          <i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas de ahorro
         </a>
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reportes (en migración)
+        <a href="{{ route('analisis.index') }}" class="{{ request()->routeIs('analisis.*') ? 'active' : '' }}" @if (request()->routeIs('analisis.*')) aria-current="page" @endif>
+          <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Análisis financiero
         </a>
-        <a role="link" aria-disabled="true" style="cursor:not-allowed; opacity:.65;"
-          title="Módulo temporalmente en migración">
-          <i class="fa-regular fa-clock" aria-hidden="true"></i> Historial (en migración)
+        <a href="{{ route('reportes.index') }}" class="{{ request()->routeIs('reportes.*') ? 'active' : '' }}" @if (request()->routeIs('reportes.*')) aria-current="page" @endif>
+          <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reportes
+        </a>
+        <a href="{{ route('historial.index') }}" class="{{ request()->routeIs('historial.*') ? 'active' : '' }}" @if (request()->routeIs('historial.*')) aria-current="page" @endif>
+          <i class="fa-regular fa-clock" aria-hidden="true"></i> Historial
         </a>
       </nav>
     </aside>
 
-    <main class="content">
+    <main class="content" id="contenido-principal" tabindex="-1">
       <header class="header">
         <div>
           <h1>@yield('page-title')</h1>
@@ -64,19 +65,20 @@
         </div>
 
         <div class="usuario">
-          <button type="button" class="theme-toggle" data-theme-toggle aria-label="Cambiar tema">
-            <i class="fa-solid fa-moon" data-theme-icon></i>
-            <span data-theme-text>Modo oscuro</span>
-          </button>
-          <a role="link" aria-disabled="true" aria-label="Notificaciones en migración"
-            title="Notificaciones en migración"
-            style="color:var(--texto-secundario); cursor:not-allowed; opacity:.65;"><i class="fa-solid fa-bell"
-              aria-hidden="true"></i>
+          @include('partials.theme-toggle')
+          <a class="header-notifications" href="{{ route('notificaciones.index') }}" aria-label="Notificaciones{{ ($notificacionesNuevas ?? 0) > 0 ? ': '.$notificacionesNuevas.' sin leer' : '' }}" title="Notificaciones"
+            style="color:var(--texto-secundario);"><i class="fa-solid fa-bell" aria-hidden="true"></i><span>Notificaciones</span>
             @if (($notificacionesNuevas ?? 0) > 0)<span>{{ $notificacionesNuevas }}</span>@endif</a>
           <div class="perfil">
-            <i class="fa-solid fa-user"></i>
+            <i class="fa-solid fa-user" aria-hidden="true"></i>
             <div>
-              <h3>{{ $nombreUsuario ?? 'Usuario' }}</h3>
+              @php
+                $nombreEncabezado = $nombreUsuario ?? 'Usuario';
+                if (\Illuminate\Support\Str::lower($nombreEncabezado) === $nombreEncabezado) {
+                    $nombreEncabezado = \Illuminate\Support\Str::title($nombreEncabezado);
+                }
+              @endphp
+              <h3>{{ $nombreEncabezado }}</h3>
               <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit">Cerrar sesión</button>

@@ -3,9 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      document.documentElement.setAttribute('data-theme', localStorage.getItem('smart-ahorro-theme') || 'light');
-    </script>
+    @include('partials.theme-init')
     <title>Recuperar contraseña - Smart Ahorro</title>
     <link rel="stylesheet" href="{{ asset('css/theme.css') }}" />
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}" />
@@ -13,17 +11,14 @@
   </head>
   <body>
     <div class="auth-theme-bar">
-      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Cambiar tema">
-        <i class="fa-solid fa-moon" data-theme-icon></i>
-        <span data-theme-text>Modo oscuro</span>
-      </button>
+      @include('partials.theme-toggle')
     </div>
 
-    <div class="auth-shell">
+    <main class="auth-shell">
       <div class="auth-panel">
         <div class="auth-box">
           <div class="auth-brand">
-            <img src="{{ asset('img/logo-pagina.png') }}" alt="logo-pagina" />
+            <img src="{{ asset('img/logo-pagina.png') }}" alt="Smart Ahorro" />
             <h2>Smart <span>Ahorro</span></h2>
           </div>
 
@@ -38,11 +33,11 @@
             @csrf
             <div class="campo">
               <label for="email">Correo electrónico</label>
-              <input type="email" id="email" name="email" placeholder="Correo electrónico" value="{{ old('email') }}" required />
+              <input type="email" id="email" name="email" @error('email') aria-invalid="true" aria-describedby="auth-errors" @enderror placeholder="Correo electrónico" value="{{ old('email') }}" required autocomplete="email" />
             </div>
 
             @if ($errors->any())
-              <x-alerta tipo="error">
+              <x-alerta tipo="error" id="auth-errors">
                 @foreach ($errors->all() as $error) {{ $error }}<br /> @endforeach
               </x-alerta>
             @endif
@@ -57,7 +52,7 @@
       <div class="auth-image">
         <img src="{{ asset('img/imagen-principal.png') }}" alt="Aplicación Smart ahorro" />
       </div>
-    </div>
+    </main>
 
     <script src="{{ asset('js/theme-and-currency.js') }}"></script>
   </body>

@@ -1,116 +1,142 @@
-﻿(() => {
+(() => {
   const STORAGE_KEY = 'smart-ahorro-theme';
   const root = document.documentElement;
-
+  const validTheme = (value) => value === 'dark' || value === 'light';
+  const readTheme = () => {
+    try { return localStorage.getItem(STORAGE_KEY); }
+    catch (_) { return null; }
+  };
   const updateThemeControls = (theme) => {
     const isDark = theme === 'dark';
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
       const icon = btn.querySelector('[data-theme-icon]');
       const text = btn.querySelector('[data-theme-text]');
-      if (icon) {
-        icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
-      }
-      if (text) {
-        text.textContent = isDark ? 'Modo claro' : 'Modo oscuro';
-      }
+      if (icon) icon.textContent = isDark ? '☀' : '☾';
+      if (text) text.textContent = isDark ? 'Modo claro' : 'Modo oscuro';
       btn.setAttribute('aria-label', isDark ? 'Activar modo claro' : 'Activar modo oscuro');
+      btn.hidden = false;
     });
   };
-
-  const applyTheme = (theme) => {
+  const applyTheme = (value, persist = false) => {
+    const theme = validTheme(value) ? value : 'light';
+    const changed = root.getAttribute('data-theme') !== theme;
     root.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_KEY, theme);
+    if (persist) {
+      try { localStorage.setItem(STORAGE_KEY, theme); } catch (_) { /* Tema local a la página. */ }
+    }
     updateThemeControls(theme);
-    window.dispatchEvent(new CustomEvent('smart-ahorro-theme-changed', { detail: theme }));
+    if (changed) window.dispatchEvent(new CustomEvent('smart-ahorro-theme-changed', { detail: theme }));
   };
-
-  const initialTheme = root.getAttribute('data-theme') || localStorage.getItem(STORAGE_KEY) || 'light';
-  updateThemeControls(initialTheme);
-
+  const saved = readTheme();
+  applyTheme(validTheme(saved) ? saved : root.getAttribute('data-theme'));
   document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const nextTheme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      applyTheme(nextTheme);
+      applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
     });
   });
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY || event.key === null) {
+      applyTheme(readTheme());
+    }
+  });
+  window.addEventListener('pageshow', () => {
+    const theme = readTheme();
+    if (validTheme(theme)) applyTheme(theme);
+  });
 
-  const parseAmount = (value) => {
-    let clean = String(value ?? '').replace(/[^0-9.,]/g, '');
-    if (!clean) return '';
-
-    if (clean.includes(',')) {
-      clean = clean.replace(/\./g, '').replace(',', '.');
-    } else if (clean.includes('.')) {
-      const parts = clean.split('.');
-      const lastPart = parts[parts.length - 1];
-      if (parts.length === 2 && lastPart.length <= 2 && lastPart.length > 0 && parts[0].length <= 3) {
-        clean = parts[0] + '.' + lastPart;
-      } else if (parts.length > 2 || lastPart.length === 3) {
-        clean = parts.join('');
-      } else if (lastPart.length <= 2) {
-        clean = parts.slice(0, -1).join('') + '.' + lastPart;
-      } else {
-        clean = parts.join('');
+  // Menú móvil no modal: sin JavaScript, la navegación permanece visible.
+  const menu = document.getElementById('menu-principal');
+  const toggle = document.querySelector('[data-menu-toggle]');
+  const mobileBar = document.querySelector('[data-mobile-navigation]');
+  if (menu && toggle && mobileBar) {
+    const mobile = window.matchMedia('(max-width: 900px)');
+    const setExpanded = (expanded) => {
+      menu.hidden = mobile.matches && !expanded;
+      toggle.setAttribute('aria-expanded', String(!menu.hidden));
+    };
+    const syncMenu = () => {
+      const menuHadFocus = menu.contains(document.activeElement);
+      const toggleHadFocus = toggle === document.activeElement;
+      mobileBar.hidden = !mobile.matches;
+      setExpanded(!mobile.matches);
+      if (mobile.matches && menuHadFocus) toggle.focus();
+      if (!mobile.matches && toggleHadFocus) menu.querySelector('a')?.focus();
+    };
+    syncMenu();
+    mobile.addEventListener('change', syncMenu);
+    toggle.addEventListener('click', () => setExpanded(menu.hidden));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && mobile.matches && !menu.hidden &&
+          (menu.contains(document.activeElement) || toggle === document.activeElement)) {
+        setExpanded(false);
+        toggle.focus();
       }
-    }
+    });
+  }
 
-    const numericParts = clean.split('.');
-    if (numericParts.length > 2) {
-      clean = numericParts[0] + '.' + numericParts.slice(1).join('');
-    }
-    return clean;
-  };
+  // Controles nativos: accesibles mediante teclado y sin cambiar el valor.
+  document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+    const input = document.getElementById(button.getAttribute('aria-controls'));
+    if (!input || input.type !== 'password') return;
+    const field = input.id === 'password_confirmation' ? 'confirmación de contraseña' : 'contraseña';
+    const update = (show) => {
+      input.type = show ? 'text' : 'password';
+      button.textContent = show ? 'Ocultar' : 'Mostrar';
+      button.setAttribute('aria-label', `${show ? 'Ocultar' : 'Mostrar'} ${field}`);
+      button.setAttribute('aria-pressed', String(show));
+    };
+    button.addEventListener('click', () => update(input.type === 'password'));
+    input.form?.addEventListener('submit', () => update(false));
+    window.addEventListener('pageshow', () => update(false));
+    button.hidden = false;
+  });
 
+  // El valor editable nunca se modifica. La vista previa es solo presentación.
+  // No se eliminan signos, no se redondean ni se truncan decimales.
   const formatCOP = (value) => {
-    const clean = parseAmount(value);
-    if (!clean || clean === '.') return '';
-    const [integerPart, decimalPart] = clean.split('.');
-    const cleanInt = (integerPart || '0').replace(/^0+(?=\d)/, '');
-    const grouped = cleanInt.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    if (decimalPart !== undefined && decimalPart.length > 0 && Number(decimalPart) > 0) {
-      return grouped + ',' + decimalPart.slice(0, 2);
-    }
-    return grouped;
+    const match = /^([0-9]{1,10})(?:[.,]([0-9]{1,2}))?$/.exec(value);
+    if (!match) return null;
+    const integer = match[1].replace(/^0+(?=\d)/, '');
+    const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return '$ ' + grouped + ',' + (match[2] || '').padEnd(2, '0') + ' COP';
   };
 
-  document.querySelectorAll('[data-currency-input]').forEach((input) => {
-    input.type = 'text';
-    input.inputMode = 'decimal';
-    input.autocomplete = 'off';
+  document.querySelectorAll('[data-currency-input]').forEach((input, index) => {
+    const preview = document.createElement('small');
+    preview.className = 'currency-preview';
+    // Los identificadores se generan sin reutilizar IDs de los formularios.
+    let id = `cop-preview-${index}`;
+    while (document.getElementById(id)) id += '-';
+    preview.id = id;
+    const describedBy = (input.getAttribute('aria-describedby') || '').trim();
+    input.setAttribute('aria-describedby', [describedBy, id].filter(Boolean).join(' '));
+    const container = input.closest('.currency-field') || input;
+    container.after(preview);
+    const update = () => {
+      const formatted = formatCOP(input.value);
+      preview.hidden = !formatted || input.validity.badInput;
+      preview.textContent = preview.hidden ? '' : `Equivale a ${formatted}`;
+    };
+    input.addEventListener('input', update);
+    input.addEventListener('change', update);
+    input.form?.addEventListener('reset', () => setTimeout(update, 0));
+    window.addEventListener('pageshow', update);
+    update();
+  });
 
-    if (input.value !== '') {
-      input.value = formatCOP(input.value);
-    }
-
-    input.addEventListener('input', () => {
-      const raw = input.value.replace(/[^0-9.,]/g, '');
-      const hasComma = raw.endsWith(',');
-      if (hasComma) {
-        const base = formatCOP(raw.slice(0, -1));
-        input.value = (base || '0') + ',';
-        return;
-      }
-      if (raw.includes(',')) {
-        const [intRaw, decRaw] = raw.split(',');
-        const formattedInt = formatCOP(intRaw) || '0';
-        input.value = formattedInt + ',' + decRaw.replace(/[^0-9]/g, '').slice(0, 2);
-        return;
-      }
-      input.value = formatCOP(raw);
+  // Ayuda de interfaz; la API mantiene todas las validaciones del período.
+  document.querySelectorAll('[data-date-range]').forEach((form) => {
+    const inicio = form.querySelector('[name="inicio"]');
+    const fin = form.querySelector('[name="fin"]');
+    if (!inicio || !fin) return;
+    const validate = () => fin.setCustomValidity(inicio.value && fin.value && inicio.value > fin.value
+      ? 'La fecha final no puede ser anterior a la fecha inicial.' : '');
+    [inicio, fin].forEach((field) => {
+      field.addEventListener('input', validate);
+      field.addEventListener('change', validate);
     });
-
-    input.addEventListener('blur', () => {
-      input.value = formatCOP(input.value);
-    });
-
-    const form = input.closest('form');
-    if (form && !form.dataset.currencySubmitBound) {
-      form.dataset.currencySubmitBound = 'true';
-      form.addEventListener('submit', () => {
-        form.querySelectorAll('[data-currency-input]').forEach((field) => {
-          field.value = parseAmount(field.value);
-        });
-      });
-    }
+    form.addEventListener('reset', () => setTimeout(validate, 0));
+    window.addEventListener('pageshow', validate);
+    validate();
   });
 })();

@@ -40,8 +40,9 @@
     <div class="campo">
       <label for="monto">Monto</label>
       <div class="currency-field"><span class="currency-prefix">$ COP</span>
-        <input type="text" inputmode="decimal" id="monto" name="monto" value="{{ $valor('monto', $movimiento['monto'] ?? '') }}" placeholder="100000,50" maxlength="13" required @readonly($reintento) />
+        <input type="text" inputmode="decimal" data-currency-input pattern="[0-9]{1,10}([.,][0-9]{1,2})?" id="monto" @error('monto') aria-invalid="true" aria-describedby="error-monto" @enderror name="monto" value="{{ $valor('monto', $movimiento['monto'] ?? '') }}" placeholder="100000,50" required @readonly($reintento) />
       </div>
+          @error('monto')<small class="campo-error" id="error-monto">{{ $message }}</small>@enderror
       <small>Sin separadores de miles. Máximo dos decimales.</small>
     </div>
     <div class="campo"><label for="{{ $campoFecha }}">Fecha efectiva</label>
@@ -53,7 +54,8 @@
     </div>
     @if ($esIngreso)
       <div class="campo"><label for="origen_ingreso">Origen del ingreso</label>
-        <input type="text" name="origen_ingreso" id="origen_ingreso" value="{{ $valor('origen_ingreso', $movimiento['origenIngreso'] ?? '') }}" maxlength="100" placeholder="Ej. Salario" required @readonly($reintento) />
+        <input type="text" name="origen_ingreso" id="origen_ingreso" @error('origen_ingreso') aria-invalid="true" aria-describedby="error-origen_ingreso" @enderror value="{{ $valor('origen_ingreso', $movimiento['origenIngreso'] ?? '') }}" maxlength="100" placeholder="Ej. Salario" required @readonly($reintento) />
+          @error('origen_ingreso')<small class="campo-error" id="error-origen_ingreso">{{ $message }}</small>@enderror
       </div>
     @else
       @php($tipoElegido = $valor('tipo_gasto', $movimiento['tipoGasto'] ?? ''))
@@ -75,7 +77,8 @@
       </div>
     @endif
     <div class="campo"><label for="descripcion">Descripción</label>
-      <input type="text" id="descripcion" name="descripcion" value="{{ $valor('descripcion', $movimiento['descripcion'] ?? '') }}" maxlength="200" required @readonly($reintento) />
+      <input type="text" id="descripcion" @error('descripcion') aria-invalid="true" aria-describedby="error-descripcion" @enderror name="descripcion" value="{{ $valor('descripcion', $movimiento['descripcion'] ?? '') }}" maxlength="200" required @readonly($reintento) />
+          @error('descripcion')<small class="campo-error" id="error-descripcion">{{ $message }}</small>@enderror
     </div>
     <button type="submit" class="btn-primario">{{ $reintento ? 'Reintentar registro' : ($editando ? 'Guardar cambios' : ($esIngreso ? 'Guardar ingreso' : 'Guardar gasto')) }}</button>
     <a href="{{ route('movimientos.index', ['tab' => $tipo]) }}" class="btn-secundario">Cancelar</a>
