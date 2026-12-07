@@ -29,8 +29,17 @@
   </div>
 
   <script>
-    const colorTexto = '#64748B';
-    const colorGrid = '#E2E8F0';
+    function obtenerColoresTema() {
+      const estilos = getComputedStyle(document.documentElement);
+      return {
+        texto: estilos.getPropertyValue('--texto-secundario').trim() || '#64748B',
+        grid: estilos.getPropertyValue('--borde').trim() || '#E2E8F0',
+        bordePie: estilos.getPropertyValue('--superficie').trim() || '#FFFFFF',
+      };
+    }
+    const coloresIniciales = obtenerColoresTema();
+    const colorTexto = coloresIniciales.texto;
+    const colorGrid = coloresIniciales.grid;
 
     // ---- Gráfica 1: Ingresos vs Gastos por mes ----
     new Chart(document.getElementById('graficaMeses'), {

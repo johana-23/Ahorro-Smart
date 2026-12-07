@@ -4,7 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sesión iniciada | Smart Ahorro</title>
+    <script>
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('smart-ahorro-theme') || 'light');
+  </script>
+  <title>Sesión iniciada | Smart Ahorro</title>
 </head>
 
 <body>
@@ -17,6 +20,7 @@
             <button type="submit">Cerrar sesión</button>
         </form>
     </main>
+  <script src="{{ asset('js/theme.js') }}"></script>
 </body>
 
 </html>
