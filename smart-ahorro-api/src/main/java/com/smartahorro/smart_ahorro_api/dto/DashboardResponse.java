@@ -14,7 +14,16 @@ public class DashboardResponse {
     private List<MetaDTO> metas;
     private List<MovimientoDTO> movimientos;
     private String recomendacion;
+    private RecomendacionesFinancierasResponse recomendaciones;
+    public RecomendacionesFinancierasResponse getRecomendaciones() { return recomendaciones; }
+    public void setRecomendaciones(RecomendacionesFinancierasResponse recomendaciones) {
+        this.recomendaciones = recomendaciones;
+    }
     private long notificacionesNuevas;
+    private AnalisisFinancieroResponse resumenMensual;
+    public AnalisisFinancieroResponse getResumenMensual() { return resumenMensual; }
+    public void setResumenMensual(AnalisisFinancieroResponse resumen) { this.resumenMensual = resumen; }
+
     private java.util.Map<String,Object> analisis;
     public java.util.Map<String,Object> getAnalisis() { return analisis; }
     public void setAnalisis(java.util.Map<String,Object> analisis) { this.analisis = analisis; }
@@ -126,6 +135,28 @@ public class DashboardResponse {
     }
 
     public static class SemaforoDTO {
+        public record MesReferencia(String inicio, String fin, BigDecimal gastos) {}
+
+        private BigDecimal reserva;
+        private BigDecimal gastoTotalReferencia;
+        private BigDecimal gastoMensualPromedio;
+        private BigDecimal mesesCubiertos;
+        private int mesesConGastos;
+        private java.util.List<MesReferencia> mesesReferencia;
+
+        public BigDecimal getReserva() { return reserva; }
+        public void setReserva(BigDecimal reserva) { this.reserva = reserva; }
+        public BigDecimal getGastoTotalReferencia() { return gastoTotalReferencia; }
+        public void setGastoTotalReferencia(BigDecimal total) { this.gastoTotalReferencia = total; }
+        public BigDecimal getGastoMensualPromedio() { return gastoMensualPromedio; }
+        public void setGastoMensualPromedio(BigDecimal promedio) { this.gastoMensualPromedio = promedio; }
+        public BigDecimal getMesesCubiertos() { return mesesCubiertos; }
+        public void setMesesCubiertos(BigDecimal cobertura) { this.mesesCubiertos = cobertura; }
+        public int getMesesConGastos() { return mesesConGastos; }
+        public void setMesesConGastos(int meses) { this.mesesConGastos = meses; }
+        public java.util.List<MesReferencia> getMesesReferencia() { return mesesReferencia; }
+        public void setMesesReferencia(java.util.List<MesReferencia> meses) { this.mesesReferencia = meses; }
+
         private String color;
         private String inicio;
         private String fin;
@@ -153,6 +184,26 @@ public class DashboardResponse {
     }
 
     public static class PlantaDTO {
+        private java.time.LocalDateTime ultimoAporteValido;
+        private java.time.LocalDateTime consultadoEn;
+        private java.time.LocalDateTime proximoCambioEn;
+        private Long milisegundosHastaProximoCambio;
+        private String zonaHoraria;
+        private long metasActivas;
+
+        public java.time.LocalDateTime getUltimoAporteValido() { return ultimoAporteValido; }
+        public void setUltimoAporteValido(java.time.LocalDateTime valor) { ultimoAporteValido = valor; }
+        public java.time.LocalDateTime getConsultadoEn() { return consultadoEn; }
+        public void setConsultadoEn(java.time.LocalDateTime valor) { consultadoEn = valor; }
+        public java.time.LocalDateTime getProximoCambioEn() { return proximoCambioEn; }
+        public void setProximoCambioEn(java.time.LocalDateTime valor) { proximoCambioEn = valor; }
+        public Long getMilisegundosHastaProximoCambio() { return milisegundosHastaProximoCambio; }
+        public void setMilisegundosHastaProximoCambio(Long valor) { milisegundosHastaProximoCambio = valor; }
+        public String getZonaHoraria() { return zonaHoraria; }
+        public void setZonaHoraria(String valor) { zonaHoraria = valor; }
+        public long getMetasActivas() { return metasActivas; }
+        public void setMetasActivas(long valor) { metasActivas = valor; }
+
         private String emoji;
         private String estadoPlanta;
         private String mensaje;

@@ -25,4 +25,21 @@ class ReglasDashboardTests {
         assertEquals("marchitandose",ReglasDashboard.planta(true,now.minusHours(72).plusSeconds(1),now));
         assertEquals("necesita_agua",ReglasDashboard.planta(true,now.minusHours(72),now));
     }
+    @Test void plantaProximoCambioConPrecisionDeMicrosegundos() {
+        var ultimo = LocalDateTime.of(2026, 12, 1, 12, 0, 0, 123_456_000);
+        var h48 = ultimo.plusHours(48);
+        var h72 = ultimo.plusHours(72);
+        assertEquals("floreciendo", ReglasDashboard.planta(true, ultimo, h48.minusNanos(1000)));
+        assertEquals(h48, ReglasDashboard.proximoCambioPlanta(true, ultimo, h48.minusNanos(1000)));
+        assertEquals("marchitandose", ReglasDashboard.planta(true, ultimo, h48));
+        assertEquals(h72, ReglasDashboard.proximoCambioPlanta(true, ultimo, h48));
+        assertEquals("marchitandose", ReglasDashboard.planta(true, ultimo, h72.minusNanos(1000)));
+        assertEquals(h72, ReglasDashboard.proximoCambioPlanta(true, ultimo, h72.minusNanos(1000)));
+        assertEquals("necesita_agua", ReglasDashboard.planta(true, ultimo, h72));
+        assertNull(ReglasDashboard.proximoCambioPlanta(true, ultimo, h72));
+        assertNull(ReglasDashboard.proximoCambioPlanta(false, ultimo, h48));
+        assertNull(ReglasDashboard.proximoCambioPlanta(true, null, h48));
+        assertEquals("sin_aportes", ReglasDashboard.planta(true, ultimo, ultimo.minusNanos(1000)));
+        assertNull(ReglasDashboard.proximoCambioPlanta(true, ultimo, ultimo.minusNanos(1000)));
+    }
 }

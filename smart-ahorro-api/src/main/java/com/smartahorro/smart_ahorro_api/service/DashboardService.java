@@ -9,6 +9,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import com.smartahorro.smart_ahorro_api.dto.DashboardResponse;
 import com.smartahorro.smart_ahorro_api.entity.Gasto;
@@ -29,7 +30,6 @@ public class DashboardService {
 
     private final PerfilRepository perfilRepository;
     private final DashboardFinanzasRepository finanzas;
-    private final SaldoDisponibleService saldoService;
     private final AnalisisFinancieroService analisisService;
     private final MetaAhorroRepository metaAhorroRepository;
     private final IngresoRepository ingresoRepository;
@@ -37,12 +37,11 @@ public class DashboardService {
     private final NotificacionRepository notificacionRepository;
     private final UserRepository userRepository;
     private final SemaforoFinancieroService semaforoService;
-    private final RecomendacionService recomendacionService;
+    private final ResumenFinancieroService resumenFinancieroService;
 
     public DashboardService(
             PerfilRepository perfilRepository,
             DashboardFinanzasRepository finanzas,
-            SaldoDisponibleService saldoService,
             AnalisisFinancieroService analisisService,
             MetaAhorroRepository metaAhorroRepository,
             IngresoRepository ingresoRepository,
@@ -50,11 +49,10 @@ public class DashboardService {
             NotificacionRepository notificacionRepository,
             UserRepository userRepository,
             SemaforoFinancieroService semaforoService,
-            RecomendacionService recomendacionService) {
+            ResumenFinancieroService resumenFinancieroService) {
 
         this.perfilRepository = perfilRepository;
         this.finanzas = finanzas;
-        this.saldoService = saldoService;
         this.analisisService = analisisService;
         this.metaAhorroRepository = metaAhorroRepository;
         this.ingresoRepository = ingresoRepository;
@@ -62,14 +60,19 @@ public class DashboardService {
         this.notificacionRepository = notificacionRepository;
         this.userRepository = userRepository;
         this.semaforoService = semaforoService;
-        this.recomendacionService = recomendacionService;
+        this.resumenFinancieroService = resumenFinancieroService;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DashboardResponse obtenerDashboard(Long usuarioId) {
+        return obtenerDashboard(usuarioId, MovimientoFinancieroService.ahora());
+    }
 
+    /** Corte explícito para reutilización interna y pruebas; nunca procede de la petición HTTP. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public DashboardResponse obtenerDashboard(Long usuarioId, LocalDateTime ahora) {
+        ahora = ahora.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         DashboardResponse respuesta = new DashboardResponse();
-        LocalDateTime ahora = MovimientoFinancieroService.ahora();
         LocalDate hoy = ahora.toLocalDate();
 
         // =====================================================
@@ -100,12 +103,15 @@ public class DashboardService {
             perfilDTO.setGastosMensuales(perfil.getGastosMensuales());
             perfilDTO.setDineroBolsilloEstimado(perfil.getDineroBolsilloEstimado());
         }
-        var saldo = saldoService.calcular(usuarioId, ahora);
-        perfilDTO.setSaldoActual(saldo.monto());
-        perfilDTO.setFechaReferencia(saldo.fechaReferencia());
+        // Mismo análisis, patrones, recomendaciones y corte que en el módulo IMP-07.
+        var consulta = resumenFinancieroService.consultar(usuarioId, null, null, ahora);
+        var resumen = consulta.patrones().resumen();
+        perfilDTO.setSaldoActual(resumen.contextoActual().saldoDisponible());
+        perfilDTO.setFechaReferencia(resumen.contextoActual().fechaReferenciaSaldo());
         BigDecimal reserva = finanzas.reserva(usuarioId);
         perfilDTO.setAhorroReservado(reserva);
-        var analisis = analisisService.generar(usuarioId, ahora);
+        respuesta.setResumenMensual(resumen);
+        var analisis = analisisService.resumenCompatible(consulta.patrones());
         respuesta.setAnalisis(analisis);
 
         respuesta.setPerfil(perfilDTO);
@@ -114,28 +120,27 @@ public class DashboardService {
         // SEMÁFORO FINANCIERO
         // =====================================================
 
-        var semaforoDatos = semaforoService.calcular(usuarioId, hoy, reserva);
-
-        DashboardResponse.SemaforoDTO semaforoDTO =
-                new DashboardResponse.SemaforoDTO();
-
-        semaforoDTO.setColor(
-                (String) semaforoDatos.get("color"));
-
-        semaforoDTO.setMensaje(
-                (String) semaforoDatos.get("mensaje"));
-
-        semaforoDTO.setInicio((String) semaforoDatos.get("inicio"));
-        semaforoDTO.setFin((String) semaforoDatos.get("fin"));
-        respuesta.setSemaforo(semaforoDTO);
+        respuesta.setSemaforo(semaforoService.calcular(usuarioId, hoy, reserva));
 
         // =====================================================
         // PLANTA DE AHORRO
         // =====================================================
 
-        String estado = ReglasDashboard.planta(finanzas.metasActivas(usuarioId) > 0,
-                finanzas.ultimoAporte(usuarioId, ahora).orElse(null), ahora);
+        long metasActivas = finanzas.metasActivas(usuarioId);
+        LocalDateTime ultimoAporte = metasActivas > 0 ? finanzas.ultimoAporte(usuarioId, ahora).orElse(null) : null;
+        String estado = ReglasDashboard.planta(metasActivas > 0, ultimoAporte, ahora);
+        LocalDateTime proximoCambio = ReglasDashboard.proximoCambioPlanta(metasActivas > 0, ultimoAporte, ahora);
         DashboardResponse.PlantaDTO plantaDTO = new DashboardResponse.PlantaDTO();
+        plantaDTO.setMetasActivas(metasActivas);
+        plantaDTO.setUltimoAporteValido(ultimoAporte);
+        plantaDTO.setConsultadoEn(ahora);
+        plantaDTO.setZonaHoraria("America/Bogota");
+        plantaDTO.setProximoCambioEn(proximoCambio);
+        if (proximoCambio != null) {
+            // Redondear hacia arriba evita solicitar el cambio antes del umbral exacto.
+            long micros = java.time.temporal.ChronoUnit.MICROS.between(ahora, proximoCambio);
+            plantaDTO.setMilisegundosHastaProximoCambio((micros + 999) / 1000);
+        }
         plantaDTO.setEstadoPlanta(estado);
         plantaDTO.setEmoji(switch (estado) { case "floreciendo" -> "🌱"; case "marchitandose" -> "🥀"; case "necesita_agua" -> "🍂"; default -> "🪴"; });
         plantaDTO.setMensaje(switch (estado) {
@@ -255,9 +260,13 @@ public class DashboardService {
         // RECOMENDACIÓN
         // =====================================================
 
-        respuesta.setRecomendacion(
-                recomendacionService.generar(analisis)
-        );
+        var recomendaciones = consulta.recomendaciones();
+        respuesta.setRecomendaciones(recomendaciones);
+        // Compatibilidad temporal de la vista anterior: texto de la primera recomendación
+        // ordenada por el motor, con su fundamento. No se aplican reglas adicionales.
+        respuesta.setRecomendacion(recomendaciones.recomendaciones().stream().findFirst()
+                .map(r -> r.accion() + " " + r.explicacion())
+                .orElse("No hay recomendaciones disponibles para el período consultado."));
 
         // =====================================================
         // NOTIFICACIONES NO LEÍDAS

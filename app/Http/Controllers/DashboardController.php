@@ -36,7 +36,7 @@ class DashboardController extends Controller
             return $this->error(502, 'No fue posible obtener la información financiera.');
         }
         try {
-            $data = $this->adaptar($response->json());
+            $data = $this->adaptar($response->json(), $request->session()->get('spring_auth.user_id'));
         } catch (RuntimeException $e) {
             Log::warning('Dashboard: contrato de respuesta inválido');
             return $this->error(502, 'La información financiera recibida no es válida.');
@@ -57,14 +57,42 @@ class DashboardController extends Controller
     }
 
     /** Adaptación de presentación: no se utilizan modelos Eloquent ni cálculos financieros. */
-    private function adaptar(mixed $data): array
+    private function adaptar(mixed $data, mixed $usuarioId): array
     {
         if (!is_array($data))
             throw new RuntimeException('Contrato inválido');
         $perfil = $this->objeto($data, 'perfil');
         $semaforo = $this->objeto($data, 'semaforo');
         $planta = $this->objeto($data, 'planta');
-        $analisis = $this->objeto($data, 'analisis');
+        $analisis = $this->objeto($data, 'resumenMensual');
+        $contexto = $this->objeto($analisis, 'contextoActual');
+        $capacidad = $this->objeto($contexto, 'capacidadAhorro');
+        $recomendaciones = $this->objeto($data, 'recomendaciones');
+        if (!is_int($usuarioId) || $usuarioId <= 0 || ($analisis['usuarioId'] ?? null) !== $usuarioId
+            || ($analisis['moneda'] ?? null) !== 'COP' || ($analisis['zonaHoraria'] ?? null) !== 'America/Bogota'
+            || ($planta['zonaHoraria'] ?? null) !== 'America/Bogota'
+            || ($recomendaciones['fuente'] ?? null) !== 'REGLAS_INTERNAS'
+            || ($recomendaciones['moneda'] ?? null) !== 'COP') {
+            throw new RuntimeException('Contexto inválido');
+        }
+        $corte = $this->fechaHora($analisis, 'cortePeriodo');
+        $inicio = $this->fecha($analisis, 'inicio');
+        $fin = $this->fecha($analisis, 'fin');
+        if ($inicio > $fin || !is_bool($analisis['incluyeDiaEnCurso'] ?? null)
+            || $this->fecha($recomendaciones, 'inicio') !== $inicio
+            || $this->fecha($recomendaciones, 'fin') !== $fin
+            || $this->fechaHora($recomendaciones, 'cortePeriodo') !== $corte
+            || $this->fechaHora($planta, 'consultadoEn') !== $this->fechaHora($contexto, 'consultadoEn')) {
+            throw new RuntimeException('Período inválido');
+        }
+        $estadoDatos = $this->texto($analisis, 'estadoDatos');
+        $estadoCapacidad = $this->texto($capacidad, 'estado');
+        $montoCapacidad = $this->numero($capacidad, 'capacidadMensual', true);
+        if (!in_array($estadoDatos, ['SIN_MOVIMIENTOS', 'SOLO_INGRESOS', 'SOLO_GASTOS', 'CON_MOVIMIENTOS'], true)
+            || !in_array($estadoCapacidad, ['INCOMPLETA', 'POSITIVA', 'CERO', 'NEGATIVA'], true)
+            || (($estadoCapacidad === 'INCOMPLETA') !== ($montoCapacidad === null))) {
+            throw new RuntimeException('Estado de indicadores inválido');
+        }
         $color = $this->texto($semaforo, 'color');
         $estado = $this->texto($planta, 'estadoPlanta');
         if (
@@ -73,6 +101,46 @@ class DashboardController extends Controller
         ) {
             throw new RuntimeException('Estado inválido');
         }
+        $meses = $this->lista($semaforo, 'mesesReferencia');
+        if (count($meses) !== 3) throw new RuntimeException('Meses de referencia inválidos');
+        $meses = array_map(function ($mes) {
+            if (!is_array($mes)) throw new RuntimeException('Mes inválido');
+            return ['inicio' => $this->fecha($mes, 'inicio'), 'fin' => $this->fecha($mes, 'fin'),
+                'gastos' => $this->numero($mes, 'gastos')];
+        }, $meses);
+        $mesesConGastos = $this->entero($semaforo, 'mesesConGastos', 3);
+        $cobertura = $this->numero($semaforo, 'mesesCubiertos', true);
+        $promedio = $this->numero($semaforo, 'gastoMensualPromedio', true);
+        if (($color === 'indeterminado') !== ($cobertura === null)
+            || ($cobertura === null) !== ($promedio === null)) {
+            throw new RuntimeException('Cobertura inválida');
+        }
+        $ultimo = $this->fechaHora($planta, 'ultimoAporteValido', true);
+        $proximo = $this->fechaHora($planta, 'proximoCambioEn', true);
+        $espera = $this->entero($planta, 'milisegundosHastaProximoCambio', 172800000, true);
+        $metasActivas = $this->entero($planta, 'metasActivas');
+        if (($proximo === null) !== ($espera === null) || ($espera !== null && $espera < 1)
+            || in_array($estado, ['floreciendo', 'marchitandose'], true) !== ($proximo !== null)
+            || in_array($estado, ['sin_metas', 'sin_aportes'], true) !== ($ultimo === null)
+            || ($estado === 'sin_metas') !== ($metasActivas === 0)) {
+            throw new RuntimeException('Datos temporales inválidos');
+        }
+        $advertencias = $this->lista($recomendaciones, 'advertencias');
+        foreach ($advertencias as $aviso) {
+            if (!is_string($aviso) || trim($aviso) === '') throw new RuntimeException('Advertencia inválida');
+        }
+        $items = array_map(function ($rec) {
+            if (!is_array($rec)) throw new RuntimeException('Recomendación inválida');
+            $prioridad = $this->texto($rec, 'prioridad');
+            if (!in_array($prioridad, ['ALTA', 'MEDIA', 'INFORMATIVA'], true)) throw new RuntimeException('Prioridad inválida');
+            $evidencias = array_map(function ($e) {
+                if (!is_array($e)) throw new RuntimeException('Evidencia inválida');
+                return ['indicador' => $this->texto($e, 'indicador'), 'valor' => $this->numero($e, 'valor'), 'unidad' => $this->texto($e, 'unidad')];
+            }, $this->lista($rec, 'evidencias'));
+            return ['codigo' => $this->texto($rec, 'codigo'), 'prioridad' => $prioridad,
+                'titulo' => $this->texto($rec, 'titulo'), 'accion' => $this->texto($rec, 'accion'),
+                'explicacion' => $this->texto($rec, 'explicacion'), 'evidencias' => $evidencias];
+        }, $this->lista($recomendaciones, 'recomendaciones'));
         $metas = collect($this->lista($data, 'metas'))->map(function ($meta) {
             if (!is_array($meta) || ($meta['estadoMeta'] ?? null) !== 'en_progreso')
                 throw new RuntimeException('Meta inválida');
@@ -99,19 +167,26 @@ class DashboardController extends Controller
         return [
             'nombreUsuario' => $this->texto($data, 'nombreUsuario'),
             'perfil' => new Fluent([
-                'ingresos_aproximados' => $this->numero($perfil, 'ingresosAproximados', true),
-                'gastos_mensuales' => $this->numero($perfil, 'gastosMensuales', true),
-                'dinero_bolsillo_estimado' => $this->numero($perfil, 'dineroBolsilloEstimado', true),
-                'saldo_actual' => $this->numero($perfil, 'saldoActual', true),
-                'fecha_referencia' => $this->fecha($perfil, 'fechaReferencia', true),
+                'saldo_actual' => $this->numero($contexto, 'saldoDisponible', true),
+                'fecha_referencia' => $this->fecha($contexto, 'fechaReferenciaSaldo', true),
                 'ahorro_reservado' => $this->numero($perfil, 'ahorroReservado'),
             ]),
-            'semaforo' => ['color' => $color, 'mensaje' => $this->texto($semaforo, 'mensaje'), 'inicio' => $this->fecha($semaforo, 'inicio'), 'fin' => $this->fecha($semaforo, 'fin')],
-            'planta' => new Fluent(['emoji' => $this->texto($planta, 'emoji'), 'estado_planta' => $estado, 'mensaje' => $this->texto($planta, 'mensaje')]),
-            'analisis' => ['inicio' => $this->fecha($analisis, 'inicio'), 'fin' => $this->fecha($analisis, 'fin'), 'ingresos' => $this->numero($analisis, 'ingresos_mes'), 'gastos' => $this->numero($analisis, 'gastos_mes'), 'balance' => $this->numero($analisis, 'balance_mes')],
+            'capacidad' => ['estado' => $estadoCapacidad, 'monto' => $montoCapacidad],
+            'semaforo' => ['color' => $color, 'mensaje' => $this->texto($semaforo, 'mensaje'),
+                'inicio' => $this->fecha($semaforo, 'inicio'), 'fin' => $this->fecha($semaforo, 'fin'),
+                'reserva' => $this->numero($semaforo, 'reserva'), 'total' => $this->numero($semaforo, 'gastoTotalReferencia'),
+                'promedio' => $promedio, 'cobertura' => $cobertura, 'meses_con_gastos' => $mesesConGastos, 'meses' => $meses],
+            'planta' => new Fluent(['emoji' => $this->texto($planta, 'emoji'), 'estado_planta' => $estado,
+                'mensaje' => $this->texto($planta, 'mensaje'), 'ultimo_aporte' => $ultimo, 'proximo_cambio' => $proximo,
+                'espera_ms' => $espera, 'consultado_en' => $this->fechaHora($planta, 'consultadoEn'), 'metas_activas' => $metasActivas]),
+            'analisis' => ['inicio' => $inicio, 'fin' => $fin, 'corte' => $corte, 'dia_en_curso' => $analisis['incluyeDiaEnCurso'],
+                'estado' => $estadoDatos, 'ingresos' => $this->numero($analisis, 'ingresos'),
+                'gastos' => $this->numero($analisis, 'gastos'), 'balance' => $this->numero($analisis, 'balance'),
+                'cantidad_ingresos' => $this->entero($analisis, 'cantidadIngresos'), 'cantidad_gastos' => $this->entero($analisis, 'cantidadGastos')],
             'metas' => $metas,
             'movimientos' => $movimientos,
-            'recomendacion' => $this->texto($data, 'recomendacion'),
+            'recomendaciones' => $items,
+            'advertencias' => $advertencias,
             'notificacionesNuevas' => $notificaciones,
         ];
     }
@@ -143,6 +218,23 @@ class DashboardController extends Controller
             return null;
         if (!is_numeric($v) || !is_finite((float) $v))
             throw new RuntimeException('Importe inválido');
+        return $v;
+    }
+    private function entero(array $a, string $k, int $max = PHP_INT_MAX, bool $nullable = false): ?int
+    {
+        if ($nullable && array_key_exists($k, $a) && $a[$k] === null) return null;
+        $v = $a[$k] ?? null;
+        if (!is_int($v) || $v < 0 || $v > $max) throw new RuntimeException('Entero inválido');
+        return $v;
+    }
+    private function fechaHora(array $a, string $k, bool $nullable = false): ?string
+    {
+        if ($nullable && array_key_exists($k, $a) && $a[$k] === null) return null;
+        $v = $this->texto($a, $k);
+        if (!preg_match('/\A(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?\z/', $v, $m)) {
+            throw new RuntimeException('Fecha y hora inválidas');
+        }
+        $this->fecha(['fecha' => $m[1]], 'fecha');
         return $v;
     }
     private function fecha(array $a, string $k, bool $nullable = false): ?string
