@@ -41,3 +41,13 @@ Thumbs.db
 /smart-ahorro.env
 *.pem
 /smart-ahorro-api/src/main/resources/application-integration.properties
+
+# Credenciales y copias locales: nunca incluir en commits.
+.env.*
+!.env.example
+auth-local.env
+auth-local.env.*
+*.key
+*.p12
+*.pfx
+*.jks

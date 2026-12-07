@@ -65,9 +65,9 @@ class SpringAuthTest extends TestCase
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/logout') && $request['refreshToken'] === $refresh);
     }
 
-    public function test_legacy_module_is_blocked(): void
+    public function test_reportes_requiere_autenticacion(): void
     {
-        $this->get('/metas')->assertStatus(503);
+        $this->get('/reportes')->assertRedirect(route('login'));
         Http::assertNothingSent();
     }
 }
