@@ -5,8 +5,33 @@
 @section('page-subtitle', 'Define y sigue el progreso de tus objetivos financieros.')
 
 @section('content')
-  <div style="display:flex; justify-content:flex-end; margin-bottom:16px;">
-    <a href="{{ route('metas.create') }}" class="btn-gradiente"><i class="fa-solid fa-plus"></i> Nueva meta</a>
+  @php
+    // Resumen visual calculado solo con las metas que esta página ya recibe.
+    $metasPagina = collect($metas->items());
+    $metasActivas = $metasPagina->where('estadoMeta', 'en_progreso');
+    $totalActivas = $metasActivas->count();
+    $progresoGeneral = $totalActivas > 0 ? round($metasActivas->avg(fn($m) => min(100, max(0, (float) $m['progreso'])))) : 0;
+    $proporcionActivas = $metasPagina->count() > 0 ? round($totalActivas * 100 / $metasPagina->count()) : 0;
+  @endphp
+  <div class="metas-barra">
+    <div class="metas-resumen">
+      <div class="metas-resumen-tarjeta">
+        <span class="metas-resumen-icono" aria-hidden="true"><i class="fa-solid fa-seedling"></i></span>
+        <div>
+          <p class="metas-resumen-etiqueta">Metas activas:</p>
+          <p class="metas-resumen-valor">{{ $totalActivas }}</p>
+          <div class="barra-progreso" aria-hidden="true"><div class="barra-progreso-relleno" style="width: {{ $proporcionActivas }}%;"></div></div>
+        </div>
+      </div>
+      <div class="metas-resumen-tarjeta">
+        <div class="meta-anillo metas-resumen-anillo" style="--progreso: {{ $progresoGeneral }}" aria-hidden="true"><span></span></div>
+        <div>
+          <p class="metas-resumen-etiqueta">Progreso general:</p>
+          <p class="metas-resumen-valor">{{ $progresoGeneral }}%</p>
+        </div>
+      </div>
+    </div>
+    <a href="{{ route('metas.create') }}" class="btn-gradiente metas-nueva"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nueva meta</a>
   </div>
 
   @if ($errors->any())
@@ -16,19 +41,36 @@
     <x-alerta tipo="error">Hay una creación sin confirmar. <a href="{{ route('metas.create') }}">Reintentar con los datos originales</a>.</x-alerta>
   @endif
   @if ($metas->isEmpty())
-    <x-card>
-      <p style="color:var(--texto-secundario); margin:0;">No hay metas en esta página.</p>
+    <x-card class="metas-vacio">
+      <span class="metas-vacio-ilustracion" aria-hidden="true">
+        <i class="fa-solid fa-seedling metas-vacio-planta"></i>
+        <i class="fa-solid fa-piggy-bank metas-vacio-cerdito"></i>
+        <i class="fa-solid fa-flag metas-vacio-bandera"></i>
+        <i class="fa-solid fa-coins metas-vacio-monedas"></i>
+      </span>
+      <h2 class="metas-vacio-titulo">Sin metas activas aún</h2>
+      <p class="metas-vacio-texto"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Crea tu primera meta de ahorro para alcanzar tus sueños.</p>
+      <p class="metas-vacio-detalle">No hay metas en esta página.</p>
+      <div class="meta-anillo metas-vacio-anillo" style="--progreso: 0" aria-hidden="true"><span><strong>0%</strong><small>0 metas</small></span></div>
+      <a href="{{ route('metas.create') }}" class="btn-primario metas-crear-primera"><i class="fa-solid fa-plus" aria-hidden="true"></i> Crear mi primera meta</a>
+      <nav class="metas-atajos" aria-label="Ideas de metas">
+        <a href="{{ route('metas.create') }}" class="metas-atajo"><span aria-hidden="true">🏠</span> Casa</a>
+        <a href="{{ route('metas.create') }}" class="metas-atajo"><span aria-hidden="true">🚗</span> Vehículo</a>
+        <a href="{{ route('metas.create') }}" class="metas-atajo"><span aria-hidden="true">✈️</span> Viaje</a>
+        <a href="{{ route('metas.create') }}" class="metas-atajo"><span aria-hidden="true">🎓</span> Estudio</a>
+        <a href="{{ route('metas.create') }}" class="metas-atajo"><span aria-hidden="true">🌱</span> Emergencias</a>
+      </nav>
     </x-card>
   @else
-    <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:16px;">
+    <div class="metas-grid">
       @foreach ($metas as $meta)
         <a href="{{ route('metas.show', $meta['id']) }}" class="meta-enlace">
-          <x-card>
+          <x-card class="meta-tarjeta meta-tarjeta-{{ $meta['estadoMeta'] }}">
             @if ($meta['tieneImagen'])
-              <img src="{{ route('metas.imagen', $meta['id']) }}" alt="{{ $meta['nombreMeta'] }}" style="width:100%; height:120px; object-fit:contain;  background:var(--fondo); border-radius:8px; margin-bottom:12px;" />
+              <img src="{{ route('metas.imagen', $meta['id']) }}" alt="{{ $meta['nombreMeta'] }}" class="meta-imagen" />
             @endif
             <div class="meta-encabezado">
-              <h4 style="margin:0;">{{ $meta['nombreMeta'] }}</h4>
+              <h4>{{ $meta['nombreMeta'] }}</h4>
               @if ($meta['estadoMeta'] === 'cumplida')
                 <x-badge tipo="cumplida">Cumplida 🎉</x-badge>
               @elseif ($meta['estadoMeta'] === 'cancelada')
@@ -37,11 +79,16 @@
                 <x-badge tipo="progreso">En progreso</x-badge>
               @endif
             </div>
-            <p style="font-size:13px; color:var(--texto-secundario); margin:0 0 10px 0;">
-              ${{ number_format($meta['montoActual'], 2, ',', '.') }} de ${{ number_format($meta['montoObjetivo'], 2, ',', '.') }}
-            </p>
-            <x-progress-bar :porcentaje="$meta['progreso']" :etiqueta="'Progreso de '.$meta['nombreMeta']" />
-            <p style="font-size:12px; color:var(--texto-secundario); margin-top:6px;">{{ $meta['progreso'] }}% completado</p>
+            <div class="meta-resumen">
+              <div class="meta-anillo" style="--progreso: {{ min(100, max(0, (float) $meta['progreso'])) }}" aria-hidden="true"><span><i class="fa-solid fa-bullseye"></i></span></div>
+              <div class="meta-resumen-datos">
+                <p class="meta-montos">
+                  ${{ number_format($meta['montoActual'], 2, ',', '.') }} de ${{ number_format($meta['montoObjetivo'], 2, ',', '.') }}
+                </p>
+                <x-progress-bar :porcentaje="$meta['progreso']" :etiqueta="'Progreso de '.$meta['nombreMeta']" />
+                <p class="meta-porcentaje">{{ $meta['progreso'] }}% completado</p>
+              </div>
+            </div>
           </x-card>
         </a>
       @endforeach

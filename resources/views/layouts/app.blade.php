@@ -67,10 +67,10 @@
         <div class="usuario">
           @include('partials.theme-toggle')
           <a class="header-notifications" href="{{ route('notificaciones.index') }}" aria-label="Notificaciones{{ ($notificacionesNuevas ?? 0) > 0 ? ': '.$notificacionesNuevas.' sin leer' : '' }}" title="Notificaciones"
-            style="color:var(--texto-secundario);"><i class="fa-solid fa-bell" aria-hidden="true"></i><span>Notificaciones</span>
+            ><i class="fa-solid fa-bell" aria-hidden="true"></i><span>Notificaciones</span>
             @if (($notificacionesNuevas ?? 0) > 0)<span>{{ $notificacionesNuevas }}</span>@endif</a>
           <div class="perfil">
-            <i class="fa-solid fa-user" aria-hidden="true"></i>
+            <span class="perfil-avatar" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(trim($nombreUsuario ?? 'Usuario') ?: 'U', 0, 1)) }}</span>
             <div>
               @php
                 $nombreEncabezado = $nombreUsuario ?? 'Usuario';
@@ -81,7 +81,7 @@
               <h3>{{ $nombreEncabezado }}</h3>
               <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <button type="submit">Cerrar sesión</button>
+                <button type="submit"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Cerrar sesión</button>
               </form>
             </div>
           </div>
