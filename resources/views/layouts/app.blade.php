@@ -31,29 +31,16 @@
         </div>
       </div>
 
+      @php
+        $identidadNavegacion = request()->attributes->get('spring_identity');
+      @endphp
       <nav aria-label="Navegación principal">
-        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
-          <i class="fa-solid fa-house" aria-hidden="true"></i> Dashboard
-        </a>
-        <a href="{{ route('perfil.edit') }}" class="{{ request()->routeIs('perfil.*') ? 'active' : '' }}" @if (request()->routeIs('perfil.*')) aria-current="page" @endif>
-          <i class="fa-regular fa-user" aria-hidden="true"></i> Mi Perfil
-        </a>
-        <a href="{{ route('movimientos.index') }}"
-          class="{{ request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*') ? 'active' : '' }}" @if (request()->routeIs('movimientos.*', 'ingresos.*', 'gastos.*')) aria-current="page" @endif>
-          <i class="fa-solid fa-right-left" aria-hidden="true"></i> Movimientos
-        </a>
-        <a href="{{ route('metas.index') }}" class="{{ request()->routeIs('metas.*', 'planes.*') ? 'active' : '' }}" @if (request()->routeIs('metas.*', 'planes.*')) aria-current="page" @endif>
-          <i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas de ahorro
-        </a>
-        <a href="{{ route('analisis.index') }}" class="{{ request()->routeIs('analisis.*') ? 'active' : '' }}" @if (request()->routeIs('analisis.*')) aria-current="page" @endif>
-          <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Análisis financiero
-        </a>
-        <a href="{{ route('reportes.index') }}" class="{{ request()->routeIs('reportes.*') ? 'active' : '' }}" @if (request()->routeIs('reportes.*')) aria-current="page" @endif>
-          <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Reportes
-        </a>
-        <a href="{{ route('historial.index') }}" class="{{ request()->routeIs('historial.*') ? 'active' : '' }}" @if (request()->routeIs('historial.*')) aria-current="page" @endif>
-          <i class="fa-regular fa-clock" aria-hidden="true"></i> Historial
-        </a>
+        @foreach (\App\Support\NavegacionRbac::menu($identidadNavegacion) as $opcion)
+          <a href="{{ route($opcion['ruta']) }}" data-rbac-route="{{ $opcion['ruta'] }}"
+            class="{{ request()->routeIs(...$opcion['patrones']) ? 'active' : '' }}" @if(request()->routeIs(...$opcion['patrones'])) aria-current="page" @endif>
+            <i class="{{ $opcion['icono'] }}" aria-hidden="true"></i> {{ $opcion['texto'] }}
+          </a>
+        @endforeach
       </nav>
     </aside>
 
@@ -66,14 +53,16 @@
 
         <div class="usuario">
           @include('partials.theme-toggle')
+          @if(\App\Support\NavegacionRbac::permite($identidadNavegacion, 'FIN_NOTIFICACIONES'))
           <a class="header-notifications" href="{{ route('notificaciones.index') }}" aria-label="Notificaciones{{ ($notificacionesNuevas ?? 0) > 0 ? ': '.$notificacionesNuevas.' sin leer' : '' }}" title="Notificaciones"
             style="color:var(--texto-secundario);"><i class="fa-solid fa-bell" aria-hidden="true"></i><span>Notificaciones</span>
             @if (($notificacionesNuevas ?? 0) > 0)<span>{{ $notificacionesNuevas }}</span>@endif</a>
+          @endif
           <div class="perfil">
             <i class="fa-solid fa-user" aria-hidden="true"></i>
             <div>
               @php
-                $nombreEncabezado = $nombreUsuario ?? 'Usuario';
+                $nombreEncabezado = $nombreUsuario ?? ($identidadNavegacion['nombre'] ?? 'Usuario');
                 if (\Illuminate\Support\Str::lower($nombreEncabezado) === $nombreEncabezado) {
                     $nombreEncabezado = \Illuminate\Support\Str::title($nombreEncabezado);
                 }

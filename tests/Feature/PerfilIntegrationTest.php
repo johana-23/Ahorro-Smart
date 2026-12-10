@@ -36,7 +36,7 @@ class PerfilIntegrationTest extends TestCase
 
     private function fakePerfil(mixed $datos, int $status = 200): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/perfil'=>Http::response($datos,$status)]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()), '*/api/v1/perfil'=>Http::response($datos,$status)]);
     }
 
     public function test_perfil_requires_session(): void
@@ -171,7 +171,7 @@ class PerfilIntegrationTest extends TestCase
 
     public function test_perfil_refreshes_before_api(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),
             '*/api/v1/auth/refresh'=>Http::response(['accessToken'=>'nuevo','tokenType'=>'Bearer','expiresIn'=>900,'refreshToken'=>str_repeat('b',43),'refreshExpiresIn'=>604800]),
             '*/api/v1/perfil'=>Http::response($this->datos())]);
         $this->withSession($this->sesion(true))->get('/perfil')->assertOk()->assertSessionHas('spring_auth.access_token','nuevo');
@@ -189,7 +189,7 @@ class PerfilIntegrationTest extends TestCase
 
     public function test_perfil_handles_connection_failure(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/perfil'=>Http::failedConnection()]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()), '*/api/v1/perfil'=>Http::failedConnection()]);
         $this->withSession($this->sesion())->post('/perfil',$this->entrada())->assertStatus(503)->assertSee('No fue posible confirmar');
     }
 
@@ -197,5 +197,16 @@ class PerfilIntegrationTest extends TestCase
     {
         $this->get('/reportes')->assertRedirect(route('login'));
         Http::assertNothingSent();
+    }
+
+    public function test_rbac_perfil_sin_permiso_saldo_no_ofrece_registro_ni_correccion(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_PERFIL']])),
+            '*/api/v1/perfil'=>Http::response(array_replace($this->datos(), ['fechaReferencia'=>null,'saldoActual'=>null]))]);
+        $this->withSession($this->sesion())->get('/perfil')->assertOk()->assertSee('Planificación financiera')
+            ->assertDontSee('Registrar saldo inicial')->assertDontSee('Consultar o corregir saldo inicial')
+            ->assertDontSee('action="'.route('perfil.saldo.registrar').'"',false)
+            ->assertDontSee('href="'.route('perfil.saldo.edit').'"',false);
+        Http::assertSentCount(2);
     }
 }

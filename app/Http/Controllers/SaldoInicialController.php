@@ -87,7 +87,8 @@ class SaldoInicialController extends Controller
                 $saldo = $this->saldo($data, $id);
                 if ($saldo['montoInicialVigente'] === null || $saldo['fechaHoraReferencia'] === null) throw new UnexpectedValueException('Registro sin monto o corte exacto');
             }
-            return redirect()->route($ajuste ? 'perfil.saldo.edit' : 'perfil.edit')->with('status', $ajuste
+            return redirect()->route($ajuste || !\App\Support\NavegacionRbac::permite($request->attributes->get('spring_identity'), 'FIN_PERFIL')
+                ? 'perfil.saldo.edit' : 'perfil.edit')->with('status', $ajuste
                 ? 'Ajuste confirmado. Consulta el historial de correcciones.' : 'Saldo inicial registrado correctamente.')
                 ->header('Cache-Control', 'no-store');
         } catch (RuntimeException $e) {

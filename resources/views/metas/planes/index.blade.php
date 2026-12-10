@@ -16,9 +16,13 @@
         <button class="btn-gradiente" type="submit">Reintentar confirmación</button>
       </form>
     </x-card>
-  @elseif ($meta['estadoMeta'] === 'en_progreso')
+  @elseif ($meta['estadoMeta'] === 'en_progreso' || $meta['estadoMeta'] === null)
     <x-card titulo="Proponer un plan">
-      <p>Monto pendiente: <strong>${{ number_format($meta['montoPendiente'], 2, ',', '.') }} COP</strong>. Fecha límite: {{ $meta['fechaLimite'] }}.</p>
+      @if ($meta['estadoMeta'] !== null)
+        <p>Monto pendiente: <strong>${{ number_format($meta['montoPendiente'], 2, ',', '.') }} COP</strong>. Fecha límite: {{ $meta['fechaLimite'] }}.</p>
+      @else
+        <p>El detalle de la meta no está autorizado. Spring Boot verificará el estado y evaluará las condiciones de la propuesta.</p>
+      @endif
       <p>El cálculo considera tu perfil financiero y las cuotas pendientes de otros planes activos.</p>
       <form method="POST" action="{{ route('metas.planes.propuesta', $meta['id']) }}">
         @csrf
@@ -58,5 +62,7 @@
       @endforelse
     </x-card>
   </div>
-  <p><a class="btn-secundario" href="{{ route('metas.show', $meta['id']) }}">Volver a la meta</a></p>
+  @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS'))
+    <p><a class="btn-secundario" href="{{ route('metas.show', $meta['id']) }}">Volver a la meta</a></p>
+  @endif
 @endsection

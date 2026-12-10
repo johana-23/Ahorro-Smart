@@ -5,7 +5,11 @@
 @section('content')
   <x-card>
     <x-alerta tipo="error">{{ $mensaje }}</x-alerta>
-    <a href="{{ route('metas.index') }}" class="btn-secundario">Volver a metas</a>
-    <a href="{{ route('dashboard') }}" class="btn-secundario">Volver al Dashboard</a>
+    @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS'))
+      <a href="{{ route('metas.index') }}" class="btn-secundario">Volver a metas</a>
+    @endif
+    @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_DASHBOARD'))
+      <a href="{{ route('dashboard') }}" class="btn-secundario">Volver al Dashboard</a>
+    @endif
   </x-card>
 @endsection

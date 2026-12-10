@@ -48,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
             // Conservar los nombres que ya proporcionan otros controladores.
             if ((is_string($nombre) && trim($nombre) !== '')
                 || !$request->routeIs('metas.*', 'planes.*', 'notificaciones.*', 'analisis.*', 'historial.*', 'reportes.*')
+                || !\App\Support\NavegacionRbac::permite($request->attributes->get('spring_identity'), 'FIN_PERFIL')
                 || !$request->hasSession()) {
                 return;
             }

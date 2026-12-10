@@ -44,7 +44,7 @@ class PlanesIntegrationTest extends TestCase
     }
     public function test_propuesta_y_reintento_usan_el_mismo_contrato(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas/7'=>Http::response($this->meta()),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas/7'=>Http::response($this->meta()),
             '*/api/v1/metas/7/planes/propuesta'=>Http::response($this->propuesta()),
             '*/api/v1/metas/7/planes'=>Http::sequence()->push([],503)->push($this->confirmacion(),200)]);
         $this->withSession($this->sesion())->post('/metas/7/planes/propuesta',['frecuencia'=>'mensual'])->assertOk()->assertSee('Confirmar plan');
@@ -60,7 +60,7 @@ class PlanesIntegrationTest extends TestCase
     }
     public function test_historial_detalle_estado_y_respuesta_ajena(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas/7'=>Http::response($this->meta()),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas/7'=>Http::response($this->meta()),
             '*/api/v1/metas/7/planes'=>Http::response(['usuarioId'=>123,'metaId'=>7,'planes'=>[$this->plan()]]),
             '*/api/v1/planes/9/aportes-programados'=>Http::response(['usuarioId'=>123,'plan'=>$this->plan(),'cuotas'=>[['id'=>1,'planId'=>9,'fecha'=>'2027-01-06','montoEsperado'=>100,'estado'=>'pendiente','montoRegistrado'=>0,'montoPendiente'=>100]]]),
             '*/api/v1/planes/9/pausa'=>Http::response(['usuarioId'=>123,'plan'=>$this->plan('pausado')]),
@@ -74,8 +74,32 @@ class PlanesIntegrationTest extends TestCase
     }
     public function test_confirmacion_sin_propuesta_no_envia_escritura(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123])]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera())]);
         $this->withSession($this->sesion())->post('/metas/7/planes',['clave_idempotencia'=>'550e8400-e29b-41d4-a716-446655440000'])->assertRedirect(route('metas.planes.index',7))->assertSessionHasErrors('plan');
         Http::assertNotSent(fn($r)=>$r->method()==='POST');
+    }
+
+    public function test_rbac_planes_sin_metas_permite_listar_y_evaluar_propuesta_sin_consulta_auxiliar(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_PLANES']])),
+            '*/api/v1/metas/7/planes'=>Http::response(['usuarioId'=>123,'metaId'=>7,'planes'=>[$this->plan()]]),
+            '*/api/v1/metas/7/planes/propuesta'=>Http::response($this->propuesta())]);
+        $this->withSession($this->sesion())->get('/metas/7/planes')->assertOk()->assertSee('Meta #7')
+            ->assertSee('Historial de planes')->assertSee('Evaluar propuesta')->assertDontSee('href="'.route('metas.show',7).'"',false);
+        $this->post('/metas/7/planes/propuesta',['frecuencia'=>'mensual'])->assertOk()->assertSee('Confirmar plan')
+            ->assertDontSee('href="'.route('perfil.edit').'"',false);
+        Http::assertSentCount(4);
+    }
+
+    public function test_rbac_detalle_plan_no_muestra_formulario_de_aporte_sin_permiso(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_PLANES']])),
+            '*/api/v1/planes/9/aportes-programados'=>Http::response(['usuarioId'=>123,'plan'=>$this->plan(),
+                'cuotas'=>[['id'=>1,'planId'=>9,'fecha'=>'2027-01-06','montoEsperado'=>100,'estado'=>'pendiente','montoRegistrado'=>0,'montoPendiente'=>100]]])]);
+        $this->withSession($this->sesion())->get('/planes/9')->assertOk()->assertSee('Pausar plan')->assertSee('Aportes programados')
+            ->assertDontSee('action="'.route('metas.aportar',7).'"',false)
+            ->assertDontSee('href="'.route('metas.aportes.index',7).'"',false)
+            ->assertSee('href="'.route('metas.planes.index',7).'"',false);
+        Http::assertSentCount(2);
     }
 }

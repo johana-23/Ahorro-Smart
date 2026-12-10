@@ -34,7 +34,7 @@ class AnalisisFinancieroIntegrationTest extends TestCase
     private function preparar(array $datos, int $status = 200): void
     {
         Http::fake(fn($r)=>match(parse_url($r->url(), PHP_URL_PATH)) {
-            '/api/v1/auth/me'=>Http::response(['userId'=>123]),
+            '/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),
             '/api/v1/perfil'=>Http::response(['usuarioId'=>123,'nombreUsuario'=>'Johana']),
             '/api/v1/analisis-financiero'=>Http::response($datos,$status),
             default=>Http::response([],404),
@@ -85,5 +85,14 @@ class AnalisisFinancieroIntegrationTest extends TestCase
     {
         $this->preparar([],503);
         $this->withSession($this->sesion())->get('/analisis-financiero')->assertStatus(503)->assertDontSee('Revisar alimentación');
+    }
+
+    public function test_rbac_analisis_sin_perfil_conserva_recomendaciones_sin_consulta_auxiliar(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_ANALISIS']])),
+            '*/api/v1/analisis-financiero?*'=>Http::response($this->datos())]);
+        $this->withSession($this->sesion())->get('/analisis-financiero?inicio=2026-11-01&fin=2026-11-30')->assertOk()
+            ->assertSee('Revisar alimentación')->assertDontSee('href="'.route('perfil.edit').'"',false);
+        Http::assertSentCount(2);
     }
 }

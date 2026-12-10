@@ -37,7 +37,9 @@
     @if($a['movimientosSinHora']>0)<p class="finanzas-muted">{{ $a['movimientosSinHora'] }} movimientos no tienen hora registrada.</p>@endif
     <p class="finanzas-muted">El balance registrado no equivale al saldo disponible. Los valores reflejan lo registrado, no necesariamente todas las operaciones reales.</p>
     <div class="finanzas-acciones">
-    <a class="btn-secundario" href="{{ route('historial.index',['inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}">Ver historial del período</a>
+    @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_HISTORIAL'))
+      <a class="btn-secundario" href="{{ route('historial.index',['inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}">Ver historial del período</a>
+    @endif
     <a class="btn-secundario" href="{{ route('reportes.exportar',['formato'=>'pdf','inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}">Descargar PDF</a>
     <a class="btn-secundario" href="{{ route('reportes.exportar',['formato'=>'xlsx','inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}">Descargar Excel</a>
     </div>
@@ -119,7 +121,9 @@
         <p>En el período: {{ $m['movimientosPeriodo']['cantidad'] }} registros · Aportes nuevos: {{ $dinero($m['movimientosPeriodo']['aportesNuevosBrutos']) }} · Devoluciones: {{ $dinero($m['movimientosPeriodo']['devolucionesBrutas']) }}.</p>
         <p>Transferencias netas: {{ $dinero($m['movimientosPeriodo']['transferenciasNetas']) }} · Variación de reserva declarada: {{ $dinero($m['movimientosPeriodo']['variacionReservaDeclarada']) }}.</p>
         @if($m['movimientosPeriodo']['registrosInconsistentes']>0)<p>Referencias inconsistentes: {{ $m['movimientosPeriodo']['registrosInconsistentes'] }}.</p>@endif
-        <a class="btn-secundario" href="{{ route('metas.show',['id'=>$m['id']]) }}">Consultar meta</a>
+        @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS'))
+          <a class="btn-secundario" href="{{ route('metas.show',['id'=>$m['id']]) }}">Consultar meta</a>
+        @endif
       </article>
     @empty
       <p>No hay metas registradas.</p>
@@ -136,7 +140,9 @@
         <div class="finanzas-grid">
           @foreach(['Monto programado'=>$q['montoProgramado'],'Crédito neto actual'=>$q['creditoActual'],'Pendiente actual'=>$q['pendienteActual'],'Pendiente vencido activo'=>$q['pendienteVencidoActivo']] as $label=>$valor)<dl><dt>{{ $label }}</dt><dd>{{ $dinero($valor) }}</dd></dl>@endforeach
         </div>
-        <a class="btn-secundario" href="{{ route('planes.detalle',['plan'=>$p['id']]) }}">Consultar versión</a>
+        @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PLANES'))
+          <a class="btn-secundario" href="{{ route('planes.detalle',['plan'=>$p['id']]) }}">Consultar versión</a>
+        @endif
       </article>
     @empty
       <p>No hay planes registrados.</p>

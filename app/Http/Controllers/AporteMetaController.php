@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Api\AporteMetaApiService;
 use App\Services\Api\MetaAhorroApiService;
+use App\Support\NavegacionRbac;
 use App\Services\Api\MovimientoApiException;
 use Illuminate\Http\Request;
 
@@ -25,7 +26,9 @@ final class AporteMetaController extends Controller
         try {
             if ($page === false) throw new MovimientoApiException(400,'BAD_REQUEST','Página inválida.');
             return response()->view('metas.aportes.index', [
-                'meta'=>$this->metas->consultar($r,$id), 'historial'=>$this->api->historial($r,$id,$page-1),
+                'meta'=>NavegacionRbac::permite($r->attributes->get('spring_identity'), 'FIN_METAS')
+                    ? $this->metas->consultar($r,$id) : ['id'=>$id, 'nombreMeta'=>'Meta #'.$id, 'estadoMeta'=>null],
+                'historial'=>$this->api->historial($r,$id,$page-1),
                 'pendiente'=>$r->session()->get(self::PENDIENTE),
             ])->header('Cache-Control','no-store');
         } catch (MovimientoApiException $e) {

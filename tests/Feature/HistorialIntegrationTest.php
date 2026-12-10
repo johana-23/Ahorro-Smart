@@ -28,7 +28,7 @@ class HistorialIntegrationTest extends TestCase
     private function preparar(array $datos,int $status=200): void
     {
         Http::fake(fn($r)=>match(parse_url($r->url(),PHP_URL_PATH)) {
-            '/api/v1/auth/me'=>Http::response(['userId'=>123]),
+            '/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),
             '/api/v1/perfil'=>Http::response(['usuarioId'=>123,'nombreUsuario'=>'Johana']),
             '/api/v1/categorias'=>Http::response([['id'=>8,'nombreCategoria'=>'Otros']]),
             '/api/v1/historial'=>Http::response($datos,$status),default=>Http::response([],404),
@@ -81,7 +81,7 @@ class HistorialIntegrationTest extends TestCase
         $d=$this->datos();$d['pagina']=1;$d['tamano']=500;$d['totalPaginas']=1;
         $otra=$d['registros'][0];$otra['id']=8;$otra['descripcion']='=1+1';$otra['monto']=200.25;$d['registros'][]=$otra;
         Http::fake(fn($r)=>match(parse_url($r->url(),PHP_URL_PATH)){
-            '/api/v1/auth/me'=>Http::response(['userId'=>123]),'/api/v1/historial/exportacion'=>Http::response($d),default=>Http::response([],404)});
+            '/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'/api/v1/historial/exportacion'=>Http::response($d),default=>Http::response([],404)});
         $url='/historial/exportar/';$q='?inicio=2026-11-01&fin=2026-11-30&tipo=GASTO&categoriaId=8';
         $pdf=$this->withSession($this->sesion())->get($url.'pdf'.$q)->assertOk()->assertHeader('Content-Type','application/pdf');
         $this->assertStringStartsWith('%PDF-',$pdf->getContent());

@@ -46,7 +46,9 @@
       <dl><dt>Saldo disponible actual</dt><dd>{{ $dinero($c['saldoDisponible']) }}</dd><dt>Referencia: {{ $c['fechaReferenciaSaldo'] ?? 'No configurada' }}</dt></dl>
     </div>
     <p class="finanzas-muted">Consultado: {{ $fechaHora($c['consultadoEn']) }}. La capacidad declarada no equivale al saldo disponible ni al balance registrado.</p>
-    <a class="btn-secundario" href="{{ route('perfil.edit') }}">Revisar perfil financiero</a>
+    @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PERFIL'))
+      <a class="btn-secundario" href="{{ route('perfil.edit') }}">Revisar perfil financiero</a>
+    @endif
   </x-card>
   <x-card titulo="Distribución de gastos por categoría">
     @if (count($p['categorias']))

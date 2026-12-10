@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'spring.auth' => EnsureSpringAuth::class,
+            'spring.permiso' => \App\Http\Middleware\EnsureSpringPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

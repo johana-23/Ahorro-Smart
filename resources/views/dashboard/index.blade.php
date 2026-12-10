@@ -59,10 +59,16 @@
       @if ($perfil->saldo_actual === null)
         @if ($perfil->fecha_referencia === null)
           <p>Sin saldo inicial disponible registrado.</p>
-          <small><a href="{{ route('perfil.edit') }}">Configúralo desde Mi Perfil.</a></small>
+          @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_SALDO', 'FIN_PERFIL'))
+            <small><a href="{{ route('perfil.edit') }}">Configúralo desde Mi Perfil.</a></small>
+          @elseif(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_SALDO'))
+            <small><a href="{{ route('perfil.saldo.edit') }}">Configura tu saldo inicial.</a></small>
+          @endif
         @else
           <p>Saldo disponible no calculable con la información actual.</p>
-          <small><a href="{{ route('perfil.saldo.edit') }}">Consulta tu saldo inicial.</a></small>
+          @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_SALDO'))
+            <small><a href="{{ route('perfil.saldo.edit') }}">Consulta tu saldo inicial.</a></small>
+          @endif
         @endif
       @else
         <h2 class="dashboard-monto {{ $perfil->saldo_actual < 0 ? 'monto-negativo' : '' }}">
@@ -84,7 +90,9 @@
       <p class="dashboard-monto {{ $capacidad['estado'] === 'NEGATIVA' ? 'monto-negativo' : '' }}">{{ $dinero($capacidad['monto']) }}</p>
       <p class="dashboard-capacidad-estado dashboard-capacidad-{{ strtolower($capacidad['estado']) }}">{{ $estadoCapacidad[$capacidad['estado']] }}</p>
       <p class="dashboard-ayuda">Según los ingresos, gastos y compromisos de tu perfil. No equivale al saldo disponible.</p>
-      <small><a href="{{ route('perfil.edit') }}">Consultar perfil financiero</a></small>
+      @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PERFIL'))
+        <small><a href="{{ route('perfil.edit') }}">Consultar perfil financiero</a></small>
+      @endif
     </x-card>
   </div>
   <div class="dashboard-seccion dashboard-resumen-mensual">
@@ -160,9 +168,9 @@
         @if ($planta->proximo_cambio !== null)
           <p class="dashboard-ayuda">Próximo cambio previsto: {{ $fechaHoraVisible($planta->proximo_cambio) }}. La página se actualizará al alcanzar el cambio si está visible y JavaScript está habilitado.</p>
         @endif
-        @if ($planta->estado_planta === 'sin_metas')
+        @if (\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS') && $planta->estado_planta === 'sin_metas')
           <a class="btn-primario" href="{{ route('metas.create') }}">Crea una meta</a>
-        @elseif ($planta->metas_activas > 0)
+        @elseif (\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS') && $planta->metas_activas > 0)
           <a class="btn-primario" href="{{ route('metas.index') }}">Cuidar planta</a>
           <small class="dashboard-ayuda">El enlace abre tus metas. No registra aportes automáticamente.</small>
         @endif
@@ -182,9 +190,9 @@
 
   <div class="dashboard-seccion">
     <x-card titulo="Tus metas activas">
-      <x-slot:acciones><a href="{{ route('metas.index') }}">Ver todas</a></x-slot:acciones>
+      <x-slot:acciones>@if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS'))<a href="{{ route('metas.index') }}">Ver todas</a>@endif</x-slot:acciones>
       @if ($metas->isEmpty())
-        <p class="dashboard-ayuda">Aún no tienes metas activas. <a href="{{ route('metas.create') }}">Crea una meta</a>.</p>
+        <p class="dashboard-ayuda">Aún no tienes metas activas. @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS'))<a href="{{ route('metas.create') }}">Crea una meta</a>.@endif</p>
       @else
         <div class="dashboard-metas-lista">
           @foreach ($metas as $meta)
@@ -204,7 +212,7 @@
 
   <div class="dashboard-seccion">
     <x-card titulo="Recomendaciones para ti">
-      <x-slot:acciones><a href="{{ route('analisis.index') }}">Ver análisis completo</a></x-slot:acciones>
+      <x-slot:acciones>@if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_ANALISIS'))<a href="{{ route('analisis.index') }}">Ver análisis completo</a>@endif</x-slot:acciones>
       <p class="dashboard-ayuda">Sugerencias basadas en tus registros financieros y en las reglas internas de Smart Ahorro.</p>
       @if ($analisis['estado'] !== 'CON_MOVIMIENTOS')
         <p class="dashboard-contexto" role="status"><strong>Información insuficiente:</strong> no se puede concluir que exista un excedente o déficit real sin registros de ambos tipos de movimiento.</p>
@@ -239,13 +247,13 @@
           </ul>
         </details>
       @endif
-      <small class="dashboard-ayuda">Se muestran hasta tres recomendaciones; consulta el análisis para verlas todas.</small>
+      <small class="dashboard-ayuda">Se muestran hasta tres recomendaciones.@if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_ANALISIS')) Consulta el análisis para verlas todas.@endif</small>
     </x-card>
   </div>
 
   {{-- ÚLTIMOS MOVIMIENTOS --}}
   <x-card titulo="Últimos movimientos">
-    <x-slot:acciones><a href="{{ route('historial.index') }}">Ver historial</a></x-slot:acciones>
+    <x-slot:acciones>@if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_HISTORIAL'))<a href="{{ route('historial.index') }}">Ver historial</a>@endif</x-slot:acciones>
     @if ($movimientos->isEmpty())
       <p style="color:var(--texto-secundario); margin:0;">Sin movimientos recientes.</p>
     @else

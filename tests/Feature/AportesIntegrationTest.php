@@ -44,14 +44,14 @@ class AportesIntegrationTest extends TestCase
     }
     public function test_historial_y_respuesta_de_otro_usuario(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas/7'=>Http::response($this->meta()),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas/7'=>Http::response($this->meta()),
             '*/api/v1/metas/7/aportes?*'=>Http::sequence()->push($this->historial())->push($this->historial(['usuarioId'=>456]))]);
         $this->withSession($this->sesion())->get('/metas/7/aportes')->assertOk()->assertSee('Historial de aportes')->assertSee('Revertir aporte');
         $this->get('/metas/7/aportes')->assertStatus(502);
     }
     public function test_reintento_conserva_datos_y_bloquea_otra_operacion(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas/7/aportes'=>Http::sequence()->push([],503)->push($this->confirmacion(true))]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas/7/aportes'=>Http::sequence()->push([],503)->push($this->confirmacion(true))]);
         $this->withSession($this->sesion())->post('/metas/7/aportar',$this->datos(['cuota_id'=>'5']))
             ->assertRedirect(route('metas.aportes.index',7))->assertSessionHas('aportes.pendiente');
         $this->post('/metas/7/cancelacion',['devolver_aportes'=>'1'])->assertRedirect(route('metas.aportes.index',7))->assertSessionHas('aportes.pendiente');
@@ -64,7 +64,7 @@ class AportesIntegrationTest extends TestCase
     }
     public function test_cancelacion_y_correcciones_solo_consumen_api(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas/7/cancelacion'=>Http::response($this->confirmacion(false,'meta',7)),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas/7/cancelacion'=>Http::response($this->confirmacion(false,'meta',7)),
             '*/api/v1/metas/7/aportes/9/reversion'=>Http::response($this->confirmacion(),201),
             '*/api/v1/metas/7/aportes/10/compensacion'=>Http::response($this->confirmacion(),201),
             '*/api/v1/metas/7/devoluciones'=>Http::response($this->confirmacion(),201),
@@ -80,18 +80,29 @@ class AportesIntegrationTest extends TestCase
     }
     public function test_validacion_y_conflicto_financiero_explicito(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas/7/aportes'=>Http::response(['status'=>409,'error'=>'SALDO_INSUFICIENTE','path'=>'/api/v1/metas/7/aportes'],409)]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas/7/aportes'=>Http::response(['status'=>409,'error'=>'SALDO_INSUFICIENTE','path'=>'/api/v1/metas/7/aportes'],409)]);
         $this->withSession($this->sesion())->from('/metas/7/aportes')->post('/metas/7/aportar',$this->datos(['monto'=>'-10']))->assertSessionHasErrors('monto');
         Http::assertNotSent(fn($r)=>$r->method()==='POST');
         $this->post('/metas/7/aportar',$this->datos())->assertRedirect(route('metas.aportes.index',7))->assertSessionHasErrors('aporte')->assertSessionMissing('aportes.pendiente');
     }
     public function test_reintento_disponible_si_falla_consulta_del_historial(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas/7'=>Http::response([],503),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas/7'=>Http::response([],503),
             '*/api/v1/metas/7/aportes'=>Http::sequence()->push([],503)->push($this->confirmacion(true))]);
         $this->withSession($this->sesion())->post('/metas/7/aportar',$this->datos())->assertSessionHas('aportes.pendiente');
         $this->get('/metas/7/aportes')->assertStatus(503)->assertSee('Reintentar confirmación');
         $this->post('/metas/7/aportes/reintentar')->assertSessionMissing('aportes.pendiente');
     }
 
+
+    public function test_rbac_historial_aportes_sin_metas_no_inventa_estado_ni_ofrece_operaciones_nuevas(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_APORTES']])),
+            '*/api/v1/metas/7/aportes?*'=>Http::response($this->historial())]);
+        $this->withSession($this->sesion())->get('/metas/7/aportes')->assertOk()->assertSee('Meta #7')->assertSee('Historial de aportes')
+            ->assertSee('Detalle de la meta no autorizado')->assertSee('Aporte real')
+            ->assertDontSee('Registrar aporte libre')->assertDontSee('Cancelar meta')->assertDontSee('Revertir aporte')
+            ->assertDontSee('href="'.route('metas.show',7).'"',false);
+        Http::assertSentCount(2);
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Api\MetaAhorroApiService;
+use App\Support\NavegacionRbac;
 use App\Services\Api\MovimientoApiException;
 use App\Services\Api\SimulacionAhorroApiService;
 use Illuminate\Http\Request;
@@ -43,7 +44,8 @@ class SimulacionAhorroController extends Controller
     private function mostrar(Request $r, int $id, ?array $escenarios)
     {
         try {
-            $meta = $this->metas->consultar($r, $id);
+            $meta = NavegacionRbac::permite($r->attributes->get('spring_identity'), 'FIN_METAS')
+                ? $this->metas->consultar($r, $id) : ['id'=>$id, 'nombreMeta'=>'Meta #'.$id];
             $datos = $this->api->consultar($r, $id, $escenarios);
             return response()->view('metas.simulacion.index', ['meta'=>$meta, 'datos'=>$datos, 'escenarios'=>$escenarios ?? []])->header('Cache-Control','no-store');
         } catch (MovimientoApiException $e) {

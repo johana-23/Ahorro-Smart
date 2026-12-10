@@ -34,7 +34,7 @@ class ReporteIntegrationTest extends TestCase
         Http::swap(new \Illuminate\Http\Client\Factory($this->app['events']));
         Http::preventStrayRequests();
         Http::fake(fn($r)=>match(parse_url($r->url(),PHP_URL_PATH)){
-            '/api/v1/auth/me'=>Http::response(['userId'=>123]),
+            '/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),
             '/api/v1/perfil'=>Http::response(['usuarioId'=>123,'nombreUsuario'=>'Johana']),
             '/api/v1/reportes'=>Http::response($d,$status),default=>Http::response([],404),
         });
@@ -94,7 +94,7 @@ class ReporteIntegrationTest extends TestCase
         $d['ahorro']['metas']=[];$d['ahorro']['planes']=[];
         foreach($d['ahorro']['reservaActual'] as $k=>$v)$d['ahorro']['reservaActual'][$k]=0;
         foreach($d['ahorro']['movimientosPeriodo'] as $k=>$v)$d['ahorro']['movimientosPeriodo'][$k]=$k==='tipos'?[]:0;
-        Http::fake(fn($r)=>match(parse_url($r->url(),PHP_URL_PATH)){'/api/v1/auth/me'=>Http::response(['userId'=>123]),'/api/v1/reportes/exportacion'=>Http::response(['reporte'=>$d,'historial'=>$h]),default=>Http::response([],404)});
+        Http::fake(fn($r)=>match(parse_url($r->url(),PHP_URL_PATH)){'/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'/api/v1/reportes/exportacion'=>Http::response(['reporte'=>$d,'historial'=>$h]),default=>Http::response([],404)});
         $q='?inicio=2026-11-01&fin=2026-11-30';
         $this->withSession($this->sesion())->get('/reportes/exportar/pdf'.$q)->assertOk()->assertHeader('Content-Type','application/pdf');
         $this->withSession($this->sesion())->get('/reportes/exportar/xlsx'.$q)->assertOk()->assertHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -102,7 +102,16 @@ class ReporteIntegrationTest extends TestCase
         $h['usuarioId']=999;
         Http::swap(new \Illuminate\Http\Client\Factory($this->app['events']));
         Http::preventStrayRequests();
-        Http::fake(fn($r)=>match(parse_url($r->url(),PHP_URL_PATH)){'/api/v1/auth/me'=>Http::response(['userId'=>123]),'/api/v1/reportes/exportacion'=>Http::response(['reporte'=>$d,'historial'=>$h]),default=>Http::response([],404)});
+        Http::fake(fn($r)=>match(parse_url($r->url(),PHP_URL_PATH)){'/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'/api/v1/reportes/exportacion'=>Http::response(['reporte'=>$d,'historial'=>$h]),default=>Http::response([],404)});
         $this->withSession($this->sesion())->get('/reportes/exportar/pdf?inicio=2026-11-01&fin=2026-11-30')->assertStatus(502);
+    }
+
+    public function test_rbac_reportes_sin_permisos_adicionales_conserva_exportaciones_y_oculta_enlaces(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_REPORTES']])),
+            '*/api/v1/reportes?*'=>Http::response($this->datos())]);
+        $this->withSession($this->sesion())->get($this->ruta())->assertOk()->assertSee('Descargar PDF')->assertSee('Descargar Excel')
+            ->assertSee('Plan #9')->assertDontSee('Ver historial del período')->assertDontSee('Consultar meta')->assertDontSee('Consultar versión');
+        Http::assertSentCount(2);
     }
 }

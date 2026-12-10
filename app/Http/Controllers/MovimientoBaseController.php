@@ -5,6 +5,7 @@ use App\Services\Api\MovimientoApiException;
 use App\Services\Api\MovimientoApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use App\Support\NavegacionRbac;
 
 /** Comportamiento web compartido de ingresos y gastos; no calcula saldos. */
 abstract class MovimientoBaseController extends Controller
@@ -16,10 +17,16 @@ abstract class MovimientoBaseController extends Controller
     public function index() { return $this->lista(); }
     private function pendiente(): string { return 'movimientos.pendiente.'.$this->tipo; }
 
+    private function saldoAutorizado(Request $r): ?array
+    {
+        return NavegacionRbac::permite($r->attributes->get('spring_identity'), 'FIN_SALDO')
+            ? $this->api->saldo($r) : null;
+    }
+
     public function create(Request $r)
     {
         try {
-            $saldo = $this->api->saldo($r);
+            $saldo = $this->saldoAutorizado($r);
             $pendiente = $r->session()->get($this->pendiente());
             return $this->formulario($r, $saldo, null, is_array($pendiente) ? $pendiente : []);
         } catch (MovimientoApiException $e) { return $this->error($r, $e); }
@@ -29,15 +36,15 @@ abstract class MovimientoBaseController extends Controller
     {
         try {
             $m = $this->api->consultar($r, $this->tipo, $id);
-            return $this->formulario($r, $this->api->saldo($r), $m, []);
+            return $this->formulario($r, $this->saldoAutorizado($r), $m, []);
         } catch (MovimientoApiException $e) { return $this->error($r, $e); }
     }
 
-    private function formulario(Request $r, array $saldo, ?array $m, array $pendiente)
+    private function formulario(Request $r, ?array $saldo, ?array $m, array $pendiente)
     {
         $categorias = $this->tipo === 'gastos' ? $this->api->categorias($r) : [];
         return response()->view($this->tipo.'.'.($m === null ? 'create' : 'edit'), [
-            'saldo' => $saldo, 'nombreUsuario' => $saldo['nombreUsuario'], 'movimiento' => $m,
+            'saldo' => $saldo, 'nombreUsuario' => $saldo['nombreUsuario'] ?? $r->attributes->get('spring_identity')['nombre'], 'movimiento' => $m,
             'categorias' => $categorias, 'tipo' => $this->tipo, 'pendiente' => $pendiente,
             'clave' => $pendiente['clave_idempotencia'] ?? (string)Str::uuid(),
         ])->header('Cache-Control', 'no-store');

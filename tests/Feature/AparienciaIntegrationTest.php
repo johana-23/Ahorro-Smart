@@ -24,7 +24,7 @@ class AparienciaIntegrationTest extends TestCase
     {
         config(['services.smart_ahorro_api.url' => 'http://127.0.0.1:8080', 'session.block_store' => 'array']);
         Http::preventStrayRequests();
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123])]);
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera())]);
         $this->withSession(['spring_auth' => ['user_id' => 123, 'access_token' => 'access-prueba',
             'refresh_token' => str_repeat('a', 43), 'expires_at' => time()+500, 'refresh_expires_at' => time()+3600]])
             ->get('/auth/session')->assertOk()->assertSee('data-theme-toggle', false)

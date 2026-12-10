@@ -50,6 +50,7 @@
         </div>
       </x-card>
 
+      @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_SALDO'))
       <x-card titulo="Saldo inicial disponible">
         @if ($perfil->fecha_referencia === null)
           <p>¿Cuánto dinero tienes disponible actualmente para administrar tus finanzas?</p>
@@ -70,8 +71,8 @@
           </form>
         @else
           <p><strong>Saldo inicial configurado</strong></p>
-          <p>Tu saldo disponible se calcula automáticamente con tus movimientos financieros. Puedes consultarlo en el <a
-              href="{{ route('dashboard') }}">Dashboard</a>.</p>
+          <p>Tu saldo disponible se calcula automáticamente con tus movimientos financieros.@if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_DASHBOARD')) Puedes consultarlo en el <a
+              href="{{ route('dashboard') }}">Dashboard</a>.@endif</p>
           <p><a href="{{ route('perfil.saldo.edit') }}">Consultar o corregir saldo inicial</a></p>
           @if ($perfil->saldo_actual === null)
             <x-alerta tipo="error">No es posible calcular el saldo disponible con la información actual. Consulta tu saldo
@@ -83,6 +84,7 @@
             gastos.</x-alerta>
         @endif
       </x-card>
+      @endif
     </div>
 
     <x-card titulo="Información personal y financiera">

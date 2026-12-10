@@ -6,6 +6,8 @@
   <x-card titulo="No fue posible completar la solicitud">
     <p role="alert">{{ $mensaje }}</p>
     <a href="{{ route('perfil.saldo.edit') }}">Consultar saldo inicial</a>
-    <p><a href="{{ route('perfil.edit') }}">Volver a Mi Perfil</a></p>
+    @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PERFIL'))
+      <p><a href="{{ route('perfil.edit') }}">Volver a Mi Perfil</a></p>
+    @endif
   </x-card>
 @endsection
