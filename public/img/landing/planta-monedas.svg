@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 240" role="presentation">
+  <defs>
+    <linearGradient id="maceta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#059669"/><stop offset="1" stop-color="#065F46"/></linearGradient>
+    <linearGradient id="hoja" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6EE7B7"/><stop offset="1" stop-color="#10B981"/></linearGradient>
+    <linearGradient id="oro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
+  </defs>
+  <ellipse cx="110" cy="228" rx="96" ry="9" fill="#0F172A" opacity=".12"/>
+  <path d="M100 150 C 98 110 96 80 104 40" stroke="#047857" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M102 120 C 60 120 40 92 44 70 C 72 68 98 88 102 120 Z" fill="url(#hoja)"/>
+  <path d="M100 96 C 140 96 164 70 160 44 C 128 44 104 66 100 96 Z" fill="url(#hoja)"/>
+  <path d="M104 64 C 82 52 78 30 86 14 C 104 22 110 44 104 64 Z" fill="#34D399"/>
+  <path d="M104 140 C 140 144 162 124 166 104 C 138 100 112 116 104 140 Z" fill="#10B981"/>
+  <path d="M60 150 H150 L140 214 Q138 222 130 222 H80 Q72 222 70 214 Z" fill="url(#maceta)"/>
+  <rect x="54" y="142" width="102" height="18" rx="6" fill="#10B981"/>
+  <g>
+    <ellipse cx="178" cy="214" rx="30" ry="9" fill="#D97706"/>
+    <rect x="148" y="196" width="60" height="18" fill="#F59E0B"/>
+    <ellipse cx="178" cy="196" rx="30" ry="9" fill="url(#oro)" stroke="#D97706" stroke-width="2"/>
+    <rect x="148" y="180" width="60" height="16" fill="#FBBF24"/>
+    <ellipse cx="178" cy="180" rx="30" ry="9" fill="url(#oro)" stroke="#D97706" stroke-width="2"/>
+    <rect x="148" y="164" width="60" height="16" fill="#F59E0B"/>
+    <ellipse cx="178" cy="164" rx="30" ry="9" fill="#FDE68A" stroke="#D97706" stroke-width="2"/>
+  </g>
+  <g>
+    <ellipse cx="32" cy="216" rx="24" ry="7" fill="#D97706"/>
+    <rect x="8" y="202" width="48" height="14" fill="#FBBF24"/>
+    <ellipse cx="32" cy="202" rx="24" ry="7" fill="#FDE68A" stroke="#D97706" stroke-width="2"/>
+  </g>
+</svg>

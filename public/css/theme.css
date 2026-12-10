@@ -52,6 +52,27 @@
   --boton-gradiente: linear-gradient(135deg, #4338CA, #047857);
   --radio: 12px;
   --sombra: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06);
+
+  /* Rediseño visual: navegación activa, iconos de color y prioridades. */
+  --nav-activo: #2563EB;
+  --nav-activo-texto: #FFFFFF;
+  --icono-verde: #15803D;
+  --icono-verde-fondo: #DCFCE7;
+  --icono-rojo: #B91C1C;
+  --icono-rojo-fondo: #FEE2E2;
+  --icono-azul: #1D4ED8;
+  --icono-azul-fondo: #DBEAFE;
+  --icono-neutro: #475569;
+  --icono-neutro-fondo: #F1F5F9;
+  --prioridad-alta-borde: #EF4444;
+  --prioridad-alta-fondo: #FEF2F2;
+  --prioridad-media-borde: #EAB308;
+  --prioridad-media-fondo: #FEFCE8;
+  --prioridad-info-borde: #3B82F6;
+  --prioridad-info-fondo: #EFF6FF;
+  --aviso-borde: #EA580C;
+  --semaforo-carcasa: #334155;
+  --semaforo-apagado: #64748B;
 }
 
 :root[data-theme="light"] {
@@ -87,6 +108,25 @@
   --boton-primario: #047857;
   --boton-primario-hover: #065F46;
   --sombra: 0 1px 3px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2);
+
+  --nav-activo: #2563EB;
+  --icono-verde: #86EFAC;
+  --icono-verde-fondo: #153A2A;
+  --icono-rojo: #FCA5A5;
+  --icono-rojo-fondo: #421F2A;
+  --icono-azul: #93C5FD;
+  --icono-azul-fondo: #1E3A5F;
+  --icono-neutro: #CBD5E1;
+  --icono-neutro-fondo: #243449;
+  --prioridad-alta-borde: #F87171;
+  --prioridad-alta-fondo: #2A1720;
+  --prioridad-media-borde: #FACC15;
+  --prioridad-media-fondo: #2A2614;
+  --prioridad-info-borde: #60A5FA;
+  --prioridad-info-fondo: #14233B;
+  --aviso-borde: #FB923C;
+  --semaforo-carcasa: #0B1220;
+  --semaforo-apagado: #3A4A60;
 }
 
 body,
