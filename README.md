@@ -109,9 +109,14 @@ Usar la rama que contenga la implementación aprobada. Durante la integración l
 
 ### 2. Preparar MySQL
 
-Iniciar MySQL Server. Para una instalación nueva y vacía, ejecutar en MySQL Workbench [`database/sql/Smart_Ahorro_BD_2026-12-05.sql`](database/sql/Smart_Ahorro_BD_2026-12-05.sql). El archivo crea `smart_ahorro_ia`, sus 21 tablas y las categorías iniciales.
+**ROL-04 — esquema RBAC (26 tablas).** Esta preparación local no habilita todavía la autorización RBAC en Java. No actualizar las bases existentes ni arrancar la versión estable sobre una base migrada hasta completar y validar el módulo.
 
-El esquema contiene el nombre de la base de forma explícita. No se debe utilizar como actualización de una instalación existente ni ejecutarlo directamente para preparar la base de pruebas. Spring Boot utiliza `ddl-auto=none`; no ejecuta cambios automáticos de esquema.
+- Instalación nueva: [`database/sql/Smart_Ahorro_BD_2026-12-09.sql`](database/sql/Smart_Ahorro_BD_2026-12-09.sql). Crear previamente un esquema vacío con `utf8mb4 / utf8mb4_unicode_ci`, seleccionarlo y establecer `SET @rbac_objetivo = 'nombre_del_esquema';` en la misma conexión. Nombres admitidos: `smart_ahorro_ia`, `smart_ahorro_ia_test`, `smart_ahorro_ia_rbac_test`. Usar el cliente MySQL en modo batch sin `--force`. No utilizar `root` como usuario de la aplicación.
+- Actualización de una instalación anterior: [`database/sql/Smart_Ahorro_Migracion_RBAC_2026-12-09.sql`](database/sql/Smart_Ahorro_Migracion_RBAC_2026-12-09.sql). Reservada para el despliegue coordinado tras la validación de RBAC. Requiere copia de seguridad, servicios detenidos y prevalidación del esquema de 21 tablas; seleccionar explícitamente la base y establecer `@rbac_objetivo`. MySQL realiza commits implícitos de DDL: detenerse ante cualquier error, no reejecutar automáticamente.
+- El esquema anterior [`Smart_Ahorro_BD_2026-12-05.sql`](database/sql/Smart_Ahorro_BD_2026-12-05.sql) queda como referencia histórica, no como instalación RBAC.
+- La base aislada `smart_ahorro_ia_rbac_prevalidacion` conserva la evidencia de migración y no debe conectarse a los servidores. Para pruebas nuevas, usar `smart_ahorro_ia_rbac_test` con una cuenta de aplicación de privilegios limitados. El administrador inicial se creará posteriormente con el procedimiento seguro de Spring Boot; el SQL no crea credenciales administrativas.
+
+Spring Boot utiliza `ddl-auto=none`; no ejecuta cambios automáticos de esquema. Los scripts crean únicamente rutinas auxiliares temporales de instalación o migración que se retiran al finalizar correctamente.
 
 **No ejecutar `php artisan migrate`, `migrate:fresh` ni los seeders de Laravel.** Las tablas financieras y de autenticación pertenecen al backend Java.
 
