@@ -58,7 +58,7 @@ public class PasswordResetService {
         String email = normalize(rawEmail);
 
         Optional<User> user = users.findByEmailForUpdate(email);
-        if (user.isEmpty()) {
+        if (user.isEmpty() || !user.get().isActivo()) {
             return;
         }
 
@@ -88,7 +88,8 @@ public class PasswordResetService {
     public void reset(String rawEmail, String token, String newPassword) {
         String email = normalize(rawEmail);
 
-        User user = users.findByEmailForUpdate(email).orElseThrow(PasswordResetService::invalidToken);
+        User user = users.findByEmailForUpdate(email)
+                .filter(User::isActivo).orElseThrow(PasswordResetService::invalidToken);
 
         email = user.getEmail();
         PasswordResetToken stored = tokens.findById(email)

@@ -24,7 +24,7 @@ class RecordatoriosProgramadosMySqlIntegrationTests {
     @Autowired NotificacionService avisos;
 
     @BeforeEach void proteger() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
     }
     private long usuario() {
         return registro.register(new RegisterRequest("Usuario programado", "programado-" + UUID.randomUUID() + "@example.invalid", "ClavePrueba123"));

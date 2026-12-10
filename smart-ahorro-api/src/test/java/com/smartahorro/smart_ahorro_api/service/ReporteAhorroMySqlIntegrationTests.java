@@ -23,7 +23,7 @@ class ReporteAhorroMySqlIntegrationTests {
     private final LocalDateTime ahora=LocalDateTime.of(2026,12,7,12,0);
     private final LocalDate inicio=LocalDate.of(2026,11,1),fin=LocalDate.of(2026,11,30);
     @BeforeEach void protegerBase() {
-        assertEquals("smart_ahorro_ia_test",jdbc.queryForObject("SELECT DATABASE()",String.class));
+        assertEquals("smart_ahorro_ia_rbac_test",jdbc.queryForObject("SELECT DATABASE()",String.class));
     }
     private long cuenta() {
         return registration.register(new RegisterRequest("Reporte Ahorro",UUID.randomUUID()+"@example.invalid","ClavePrueba123"));

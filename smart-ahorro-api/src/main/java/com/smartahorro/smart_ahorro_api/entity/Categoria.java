@@ -17,7 +17,24 @@ public class Categoria {
     @Column(name = "descripcion", length = 200)
     private String descripcion;
 
+    @Column(name = "activa", nullable = false)
+    private boolean activa = true;
+
     protected Categoria() {
+    }
+
+    public Categoria(String nombre, String descripcion) {
+        actualizar(nombre, descripcion, true);
+    }
+
+    public void actualizar(String nombre, String descripcion, boolean activa) {
+        this.nombreCategoria = nombre;
+        this.descripcion = descripcion;
+        this.activa = activa;
+    }
+
+    public boolean isActiva() {
+        return activa;
     }
 
     public Long getId() {

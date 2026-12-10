@@ -13,10 +13,12 @@ public class TokenRevocationService {
     public boolean isActive(String jti, long userId) {
         if (jti == null || jti.isBlank() || userId <= 0) return false;
         Integer count = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM refresh_tokens
-                WHERE access_jti = ? AND user_id = ? AND consumed_at IS NULL
-                  AND revoked_at IS NULL AND access_expires_at > UTC_TIMESTAMP(6)
-                  AND expires_at > UTC_TIMESTAMP(6)
+                SELECT COUNT(*) FROM refresh_tokens rt
+                JOIN users u ON u.id = rt.user_id
+                WHERE rt.access_jti = ? AND rt.user_id = ? AND u.activo = 1
+                  AND rt.consumed_at IS NULL AND rt.revoked_at IS NULL
+                  AND rt.access_expires_at > UTC_TIMESTAMP(6)
+                  AND rt.expires_at > UTC_TIMESTAMP(6)
                 """, Integer.class, jti, userId);
         return count != null && count == 1;
     }

@@ -24,7 +24,7 @@ class ResumenFinancieroMySqlIntegrationTests {
     private final LocalDate dia = LocalDate.of(2026, 1, 15);
 
     @BeforeEach void protegerBase() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
     }
     private long cuenta() {
         return registration.register(new RegisterRequest("NombrePrivadoPrueba", UUID.randomUUID() + "@example.invalid", "ClavePrueba123"));

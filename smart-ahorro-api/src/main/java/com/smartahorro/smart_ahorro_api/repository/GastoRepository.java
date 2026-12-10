@@ -17,6 +17,7 @@ import java.util.List;
 @Repository
 public interface GastoRepository extends JpaRepository<Gasto, Long> {
     Optional<Gasto> findByIdAndUsuarioId(Long id, Long usuarioId);
+    boolean existsByCategoriaId(Long categoriaId);
     Page<Gasto> findByUsuarioIdOrderByFechaGastoDescHoraGastoDescIdDesc(Long usuarioId, Pageable pageable);
 
     @Query(value = """

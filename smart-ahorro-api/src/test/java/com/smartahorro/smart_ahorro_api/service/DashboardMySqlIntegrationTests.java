@@ -18,7 +18,7 @@ import java.time.ZoneId;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Únicamente sobre smart_ahorro_ia_test con el esquema completo. Fixtures revertidos al finalizar. */
+/** Únicamente sobre smart_ahorro_ia_rbac_test con el esquema completo. Fixtures revertidos al finalizar. */
 @SpringBootTest
 @Transactional
 class DashboardMySqlIntegrationTests {
@@ -32,7 +32,7 @@ class DashboardMySqlIntegrationTests {
         return registration.register(new RegisterRequest(nombre, "dashboard-"+UUID.randomUUID()+"@example.invalid", "ClavePrueba123"));
     }
     @Test void consultaRealAisladaYSinEscrituras() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class), "No se permiten fixtures fuera de la base de pruebas");
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class), "No se permiten fixtures fuera de la base de pruebas");
         long id=usuario("Usuario Dashboard"), otro=usuario("Otro usuario");
         LocalDate hoy=LocalDate.now(ZoneId.of("America/Bogota")), corte=hoy.minusDays(10);
         jdbc.update("INSERT INTO saldo_inicial_usuario(usuario_idusuario,monto_inicial_vigente,fecha_referencia) VALUES (?,?,?)",id,new BigDecimal("500000.00"),corte);
@@ -64,7 +64,7 @@ class DashboardMySqlIntegrationTests {
     }
 
     @Test void resumenCompartidoConCorteExactoYReservaSeparada() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         long id = usuario("Resumen Dashboard"), otro = usuario("Otro resumen");
         var corte = LocalDateTime.of(2026, 12, 3, 10, 0);
         var ahora = LocalDateTime.of(2026, 12, 6, 12, 0);
@@ -105,7 +105,7 @@ class DashboardMySqlIntegrationTests {
     }
 
     @Test void distingueDatosAusentesDeImportesCero() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         long vacio = usuario("Sin datos"), cero = usuario("Capacidad cero");
         var ahora = LocalDateTime.of(2026, 12, 6, 12, 0);
         var a = dashboard.obtenerDashboard(vacio, ahora).getResumenMensual();
@@ -121,7 +121,7 @@ class DashboardMySqlIntegrationTests {
     }
 
     @Test void semaforoExplicaCoberturaSinRedondearUmbrales() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         long id = usuario("Semáforo propio"), otro = usuario("Semáforo ajeno");
         var ahora = LocalDateTime.of(2026, 12, 6, 12, 0);
         String gasto = "INSERT INTO gasto(usuario_idusuario,monto,fecha_gasto,tipo_gasto) VALUES (?,?,?,?)";
@@ -154,7 +154,7 @@ class DashboardMySqlIntegrationTests {
     }
 
     @Test void semaforoNoInventaGastosEnMesAusenteYRespetaCambioDeAno() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         long id = usuario("Referencia incompleta");
         var ahora = LocalDateTime.of(2027, 1, 1, 12, 0);
         String gasto = "INSERT INTO gasto(usuario_idusuario,monto,fecha_gasto,tipo_gasto) VALUES (?,?,?,?)";
@@ -176,7 +176,7 @@ class DashboardMySqlIntegrationTests {
     }
 
     @Test void plantaConservaFechaDeAporteParcialYRetrocedeTrasReversionTotal() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         long id = usuario("Planta propia"), otro = usuario("Planta ajena");
         var ahora = LocalDateTime.of(2026, 12, 6, 12, 0, 0, 123_456_000);
         long activa = metaPlanta(id, "Activa", "en_progreso", ahora);
@@ -230,7 +230,7 @@ class DashboardMySqlIntegrationTests {
     }
 
     @Test void plantaCambiaEnUmbralesExactosSinEscribirEstado() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         long id = usuario("Umbrales planta");
         var ultimo = LocalDateTime.of(2026, 12, 1, 12, 0, 0, 123_456_000);
         long meta = metaPlanta(id, "Umbral", "en_progreso", ultimo);
@@ -267,7 +267,7 @@ class DashboardMySqlIntegrationTests {
     }
 
     @Test void recomendacionesCoincidenConAnalisisMismoCorteSinPersistencia() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         long id = usuario("Recomendaciones propias"), otro = usuario("Recomendaciones ajenas");
         var ahora = LocalDateTime.of(2026, 12, 6, 12, 0, 0, 123_456_000);
         var inicio = ahora.toLocalDate().withDayOfMonth(1);
@@ -306,7 +306,7 @@ class DashboardMySqlIntegrationTests {
     }
 
     @Test void recomendacionesNoConfundenRegistrosAusentesConExcedenteODeficit() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         long vacio = usuario("Sin registros"), soloIngreso = usuario("Solo ingreso"), soloGasto = usuario("Solo gasto");
         var ahora = LocalDateTime.of(2026, 12, 6, 12, 0);
         jdbc.update("INSERT INTO ingreso(usuario_idusuario,monto,fecha_ingreso,hora_ingreso) VALUES (?,?,?,?)", soloIngreso, 100, ahora.toLocalDate(), "09:00:00");

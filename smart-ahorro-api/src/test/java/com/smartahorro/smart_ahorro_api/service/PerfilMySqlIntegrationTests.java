@@ -36,7 +36,7 @@ class PerfilMySqlIntegrationTests {
     private static final String RUTA = "/api/v1/perfil";
 
     @BeforeEach void preparar() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class),
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class),
                 "No ejecutar pruebas con datos fuera de la base de pruebas");
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }

@@ -30,7 +30,7 @@ class SimulacionRestMySqlIntegrationTests {
     private MockMvc mvc;
     record Cuenta(long id, String token) {}
     @BeforeEach void preparar() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
     private Cuenta cuenta() {

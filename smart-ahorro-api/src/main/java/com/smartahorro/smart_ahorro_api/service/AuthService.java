@@ -37,7 +37,7 @@ public class AuthService {
         if (!passwordEncoder.matches(
                 password,
                 user.getPassword()
-        )) {
+        ) || !user.isActivo()) {
             throw invalidCredentials();
         }
 

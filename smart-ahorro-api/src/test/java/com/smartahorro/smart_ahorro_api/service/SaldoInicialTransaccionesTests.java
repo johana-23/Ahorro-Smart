@@ -41,7 +41,7 @@ class SaldoInicialTransaccionesTests {
     @MockitoSpyBean SaldoInicialRepository repositorio;
 
     @BeforeEach void verificarBase() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class),
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class),
                 "No ejecutar pruebas fuera de la base aislada");
     }
 

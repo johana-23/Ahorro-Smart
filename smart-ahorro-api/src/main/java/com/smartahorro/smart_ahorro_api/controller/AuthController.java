@@ -6,6 +6,10 @@ import com.smartahorro.smart_ahorro_api.dto.RefreshRequest;
 import com.smartahorro.smart_ahorro_api.dto.SessionResponse;
 import com.smartahorro.smart_ahorro_api.service.AuthSessionService;
 import com.smartahorro.smart_ahorro_api.service.AuthRateLimitService;
+import com.smartahorro.smart_ahorro_api.service.CuentaService;
+import com.smartahorro.smart_ahorro_api.security.AutorizacionNoDisponibleException;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -19,8 +23,9 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final AuthSessionService sessions;
     private final AuthRateLimitService limits;
-    public AuthController(AuthSessionService sessions, AuthRateLimitService limits) {
-        this.sessions = sessions; this.limits = limits;
+    private final CuentaService cuentas;
+    public AuthController(AuthSessionService sessions, AuthRateLimitService limits, CuentaService cuentas) {
+        this.sessions = sessions; this.limits = limits; this.cuentas = cuentas;
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -37,8 +42,12 @@ public class AuthController {
 
     @GetMapping("/me")
     public ResponseEntity<AuthenticatedUserResponse> me(@AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(new AuthenticatedUserResponse(Long.parseLong(jwt.getSubject())));
+        try {
+            return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .body(cuentas.identidad(Long.parseLong(jwt.getSubject())));
+        } catch (DataAccessException | TransactionException ex) {
+            throw new AutorizacionNoDisponibleException();
+        }
     }
 
     // El refresh token permite cerrar la sesión incluso con el JWT vencido.

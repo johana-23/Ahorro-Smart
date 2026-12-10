@@ -54,6 +54,7 @@ class PasswordResetServiceTests {
     @Test
     void correoExistenteGeneraTokenHasheadoYEnviaEnlace() {
         User user = mock(User.class);
+        when(user.isActivo()).thenReturn(true);
         when(user.getEmail()).thenReturn("a@b.com");
         when(users.findByEmailForUpdate("a@b.com")).thenReturn(Optional.of(user));
         when(tokens.findById("a@b.com")).thenReturn(Optional.empty());
@@ -69,6 +70,7 @@ class PasswordResetServiceTests {
     @Test
     void solicitudRepetidaDentroDelIntervaloSeIgnora() {
         User user = mock(User.class);
+        when(user.isActivo()).thenReturn(true);
         when(user.getEmail()).thenReturn("a@b.com");
         when(users.findByEmailForUpdate("a@b.com")).thenReturn(Optional.of(user));
         when(tokens.findById("a@b.com")).thenReturn(Optional.of(
@@ -83,6 +85,7 @@ class PasswordResetServiceTests {
     @Test
     void tokenValidoCambiaLaContrasenaYSeConsume() {
         User user = mock(User.class);
+        when(user.isActivo()).thenReturn(true);
         when(user.getEmail()).thenReturn("a@b.com");
         when(user.getId()).thenReturn(1L);
         PasswordResetToken row = new PasswordResetToken("a@b.com", "hash", LocalDateTime.now());
@@ -101,6 +104,7 @@ class PasswordResetServiceTests {
     @Test
     void tokenExpiradoSeRechaza() {
         User user = mock(User.class);
+        when(user.isActivo()).thenReturn(true);
         when(user.getEmail()).thenReturn("a@b.com");
         when(tokens.findById("a@b.com")).thenReturn(Optional.of(
                 new PasswordResetToken("a@b.com", "hash", LocalDateTime.now().minusMinutes(61))));
@@ -115,6 +119,7 @@ class PasswordResetServiceTests {
     @Test
     void tokenIncorrectoSeRechaza() {
         User user = mock(User.class);
+        when(user.isActivo()).thenReturn(true);
         when(user.getEmail()).thenReturn("a@b.com");
         when(tokens.findById("a@b.com")).thenReturn(Optional.of(
                 new PasswordResetToken("a@b.com", "hash", LocalDateTime.now())));
@@ -123,6 +128,26 @@ class PasswordResetServiceTests {
 
         assertThrows(ResponseStatusException.class,
                 () -> service.reset("a@b.com", "otro", "NuevaClave123"));
+        verify(user, never()).changePassword(anyString());
+    }
+
+    @Test
+    void cuentaInactivaNoGeneraTokenNiCorreo() {
+        User user = mock(User.class);
+        when(user.isActivo()).thenReturn(false);
+        when(users.findByEmailForUpdate("a@b.com")).thenReturn(Optional.of(user));
+        service.requestReset("a@b.com");
+        verifyNoInteractions(mailer, tokens, encoder, revocations);
+    }
+
+    @Test
+    void cuentaInactivaNoPuedeRestablecerContrasena() {
+        User user = mock(User.class);
+        when(user.isActivo()).thenReturn(false);
+        when(users.findByEmailForUpdate("a@b.com")).thenReturn(Optional.of(user));
+        assertThrows(ResponseStatusException.class,
+                () -> service.reset("a@b.com", "token", "NuevaClave123"));
+        verifyNoInteractions(tokens, encoder, revocations);
         verify(user, never()).changePassword(anyString());
     }
 

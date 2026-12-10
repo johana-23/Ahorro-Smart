@@ -32,7 +32,7 @@ class HistorialReportesRestMySqlIntegrationTests {
     record Cuenta(long id, String token) {}
 
     @BeforeEach void preparar() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
@@ -133,7 +133,12 @@ class HistorialReportesRestMySqlIntegrationTests {
         for (String ruta : new String[]{HISTORIAL, REPORTES}) {
             mvc.perform(get(ruta)).andExpect(status().isUnauthorized());
             mvc.perform(get(ruta).header("Authorization", "Bearer invalido")).andExpect(status().isUnauthorized());
-            mvc.perform(post(ruta).header("Authorization", a.token())).andExpect(status().isMethodNotAllowed());
+            // RBAC deniega metodos no inventariados antes de llegar al controlador.
+            mvc.perform(post(ruta).header("Authorization", a.token()))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.error").value("FORBIDDEN"))
+                    .andExpect(header().string("Cache-Control", "no-store"));
             mvc.perform(get(ruta).header("Authorization", a.token()).param("usuarioId", Long.toString(b.id())))
                     .andExpect(status().isBadRequest());
             mvc.perform(get(ruta).header("Authorization", a.token()).param("inicio", DIA.toString()))

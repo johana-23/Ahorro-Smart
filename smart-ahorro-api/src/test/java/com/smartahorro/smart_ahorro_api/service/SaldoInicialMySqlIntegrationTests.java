@@ -42,7 +42,7 @@ class SaldoInicialMySqlIntegrationTests {
     private MockMvc mvc;
 
     @BeforeEach void preparar() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class),
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class),
                 "No ejecutar pruebas fuera de la base de pruebas");
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }

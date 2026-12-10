@@ -36,7 +36,7 @@ class MovimientosMySqlIntegrationTests {
     private Long categoria;
     record Cuenta(long id,String token) {}
     @BeforeEach void preparar() {
-        assertEquals("smart_ahorro_ia_test",jdbc.queryForObject("SELECT DATABASE()",String.class),"No ejecutar fuera de la base de pruebas");
+        assertEquals("smart_ahorro_ia_rbac_test",jdbc.queryForObject("SELECT DATABASE()",String.class),"No ejecutar fuera de la base de pruebas");
         mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         dia=MovimientoFinancieroService.ahora().toLocalDate().minusDays(1);
         categoria=jdbc.queryForObject("SELECT idcategoria FROM categoria WHERE nombre_categoria='Otros'",Long.class);
@@ -105,7 +105,11 @@ class MovimientosMySqlIntegrationTests {
     @Test void identidadPaginacionYEndpointsRest() throws Exception {
         var a=cuenta();var b=cuenta(); inicial(a,"100");
         mvc.perform(get("/api/v1/ingresos")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/categorias").header("Authorization",bearer(a))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(8));
+        int activas=jdbc.queryForObject("SELECT COUNT(*) FROM categoria WHERE activa=1",Integer.class);
+        mvc.perform(get("/api/v1/categorias").header("Authorization",bearer(a)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(activas))
+                .andExpect(jsonPath("$[*].nombreCategoria",org.hamcrest.Matchers.hasItem("Otros")));
         var key=clave(); String body="""
                 {"monto":"25.25","fechaIngreso":"%s","horaIngreso":"11:00:00.123456","descripcion":"Prueba REST","origenIngreso":"Salario","claveIdempotencia":"%s"}
                 """.formatted(dia,key);

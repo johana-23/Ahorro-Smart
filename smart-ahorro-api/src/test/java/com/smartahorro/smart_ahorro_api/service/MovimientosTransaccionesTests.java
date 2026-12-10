@@ -25,7 +25,7 @@ class MovimientosTransaccionesTests {
     private LocalDate dia;
     private Long categoria;
     @BeforeEach void base() {
-        assertEquals("smart_ahorro_ia_test",jdbc.queryForObject("SELECT DATABASE()",String.class),"Solo BD de pruebas");
+        assertEquals("smart_ahorro_ia_rbac_test",jdbc.queryForObject("SELECT DATABASE()",String.class),"Solo BD de pruebas");
         dia=MovimientoFinancieroService.ahora().toLocalDate().minusDays(1);
         categoria=jdbc.queryForObject("SELECT idcategoria FROM categoria WHERE nombre_categoria='Otros'",Long.class);
     }
