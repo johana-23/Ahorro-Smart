@@ -1,169 +1,76 @@
 <!doctype html>
 <html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    @include('partials.theme-init')
-    <title>Smart Ahorro — Gestión y planificación financiera inteligente</title>
-    <meta name="description" content="Administra ingresos y gastos, analiza tu situación financiera, planifica metas de ahorro, consulta reportes y recibe recomendaciones financieras orientativas." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
-    <link rel="stylesheet" href="{{ asset('css/theme.css') }}" />
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}" />
-    <style>
-      h1, h2, .landing-nav-logo span { font-family: 'Sora', 'Segoe UI', sans-serif; letter-spacing: -0.02em; }
-    </style>
-  </head>
-  <body class="landing">
-    <div class="landing-fondo" aria-hidden="true"><span class="landing-mancha m1"></span><span class="landing-mancha m2"></span><span class="landing-mancha m3"></span></div>
-
-    <div class="landing-wrap">
-      <nav class="landing-nav">
-        <div class="landing-nav-logo">
-          <img src="{{ asset('img/logo-pagina.png') }}" alt="Smart Ahorro" />
-          <span>Smart Ahorro</span>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  @include('partials.theme-init')
+  <title>Smart Ahorro — Gestión y planificación financiera inteligente</title>
+  <meta name="description" content="Organiza ingresos y gastos, analiza tus finanzas, planifica metas y cultiva tu hábito de ahorro." />
+  <link rel="stylesheet" href="{{ asset('css/theme.css') }}" />
+  <link rel="stylesheet" href="{{ asset('css/layout.css') }}" />
+  <link rel="stylesheet" href="{{ asset('css/landing-premium.css') }}" />
+</head>
+<body class="landing lp">
+  <a class="skip-content" href="#inicio">Saltar al contenido</a>
+  <header class="lp-wrap lp-header">
+    <nav class="lp-nav" aria-label="Navegación principal">
+      <a class="lp-brand" href="#inicio"><img src="{{ asset('img/logo-pagina.png') }}" width="44" height="44" alt="" /><span>Smart<span>Ahorro</span></span></a>
+      <div class="lp-nav-links"><a href="#beneficios">Beneficios</a><a href="#como-funciona">Cómo funciona</a></div>
+      <div class="lp-nav-actions">
+        @include('partials.theme-toggle')
+        <a class="lp-login" href="{{ route('login') }}">Iniciar sesión</a>
+        <a class="lp-button lp-primary" href="{{ route('register') }}">Crear cuenta <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </div>
+    </nav>
+  </header>
+  <main id="inicio" class="lp-wrap">
+    <section class="lp-hero" aria-labelledby="lp-titulo">
+      <div class="lp-hero-copy">
+        <span class="lp-kicker"><span></span> TU BIENESTAR FINANCIERO EMPIEZA AQUÍ</span>
+        <h1 id="lp-titulo">Pequeños hábitos.<br><span>Grandes metas.</span></h1>
+        <p class="lp-lead">Toma el control de tus finanzas, descubre a dónde va tu dinero y convierte tus metas en un plan de ahorro que puedas seguir.</p>
+        <div class="lp-actions">
+          <a class="lp-button lp-primary" href="{{ route('register') }}">Crear cuenta gratis <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+          <a class="lp-button lp-secondary" href="{{ route('login') }}">Ya tengo cuenta</a>
         </div>
-        <div class="landing-nav-links">
-          @include('partials.theme-toggle')
-          <a href="{{ route('login') }}" class="link"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Iniciar sesión</a>
-          <a href="{{ route('register') }}" class="btn-primario"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Crear cuenta</a>
+        <p class="lp-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z M9 12l2 2 4-4"/></svg> Herramienta de orientación financiera. No gestionamos tu dinero real.</p>
+      </div>
+      <figure class="lp-preview" aria-label="Vista ilustrativa de un resumen financiero con datos de ejemplo">
+        <div class="lp-preview-top"><div><span class="lp-preview-label">MI ESPACIO FINANCIERO</span><h2>Tu dinero, en equilibrio</h2></div><span class="lp-preview-avatar" aria-hidden="true">SA</span></div>
+        <div class="lp-balance"><div><span>Saldo disponible</span><strong>$2.450.000</strong><small>COP · Ejemplo ilustrativo</small></div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-5a2 2 0 0 0 0 4h5m-5-2h.01"/></svg></div>
+        <div class="lp-metrics"><div><span><i class="lp-dot lp-income"></i> Ingresos</span><strong>$3.800.000</strong></div><div><span><i class="lp-dot lp-expense"></i> Gastos</span><strong>$1.350.000</strong></div></div>
+        <div class="lp-chart"><div class="lp-chart-heading"><strong>Actividad financiera</strong><small>Ejemplo mensual</small></div>
+          <svg class="lp-chart-svg" viewBox="0 0 320 126" role="img" aria-label="Gráfica ilustrativa de ingresos y gastos de seis meses">
+            <g class="lp-gridlines"><path d="M12 15H308M12 43H308M12 71H308M12 99H308"/></g>
+            <g class="lp-chart-income"><rect x="25" y="55" width="12" height="44" rx="3"/><rect x="73" y="39" width="12" height="60" rx="3"/><rect x="121" y="46" width="12" height="53" rx="3"/><rect x="169" y="26" width="12" height="73" rx="3"/><rect x="217" y="33" width="12" height="66" rx="3"/><rect x="265" y="17" width="12" height="82" rx="3"/></g>
+            <g class="lp-chart-expense"><rect x="40" y="72" width="12" height="27" rx="3"/><rect x="88" y="62" width="12" height="37" rx="3"/><rect x="136" y="60" width="12" height="39" rx="3"/><rect x="184" y="69" width="12" height="30" rx="3"/><rect x="232" y="59" width="12" height="40" rx="3"/><rect x="280" y="71" width="12" height="28" rx="3"/></g>
+            <g class="lp-chart-labels" text-anchor="middle"><text x="39" y="119">Jul</text><text x="87" y="119">Ago</text><text x="135" y="119">Sep</text><text x="183" y="119">Oct</text><text x="231" y="119">Nov</text><text x="279" y="119">Dic</text></g>
+          </svg>
         </div>
-      </nav>
-
-      <section class="landing-hero">
-        <div>
-          <h1>El ahorro no falla por falta de plata. <span class="landing-resaltado">Falla por falta de hábito.</span></h1>
-          <p class="sub">
-            Smart Ahorro registra tus ingresos y gastos, analiza tu situación financiera,
-            calcula planes de ahorro para tus metas y apoya tu seguimiento con semáforo
-            financiero, planta de ahorro y recomendaciones financieras orientativas.
-          </p>
-          <div class="landing-cta-group">
-            <a href="{{ route('register') }}" class="btn-primario"><i class="fa-solid fa-seedling" aria-hidden="true"></i> Crear cuenta gratis</a>
-            <a href="{{ route('login') }}" class="btn-secundario"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Ya tengo cuenta</a>
-          </div>
-          <ul class="landing-iconos" aria-hidden="true">
-            <li class="i-verde"><i class="fa-solid fa-wallet"></i></li>
-            <li class="i-azul"><i class="fa-solid fa-chart-line"></i></li>
-            <li class="i-amarillo"><i class="fa-solid fa-bullseye"></i></li>
-            <li class="i-morado"><i class="fa-solid fa-traffic-light"></i></li>
-            <li class="i-verde"><i class="fa-solid fa-seedling"></i></li>
-            <li class="i-rojo"><i class="fa-solid fa-lightbulb"></i></li>
-          </ul>
-          <p class="landing-nota"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> No gestionamos tu dinero real — es una herramienta de orientación financiera.</p>
-        </div>
-
-        <div>
-          <div class="landing-mockup" aria-hidden="true">
-            <div class="landing-mockup-barra"><span></span><span></span><span></span></div>
-            <div class="landing-mockup-cuerpo">
-              <div class="landing-mockup-tarjetas">
-                <div class="lm-tarjeta lm-verde"><i class="fa-solid fa-arrow-trend-up"></i><b></b><s></s></div>
-                <div class="lm-tarjeta lm-rojo"><i class="fa-solid fa-arrow-trend-down"></i><b></b><s></s></div>
-                <div class="lm-tarjeta lm-azul"><i class="fa-solid fa-scale-balanced"></i><b></b><s></s></div>
-              </div>
-              <div class="landing-mockup-fila">
-                <div class="lm-panel">
-                  <div class="landing-grafico">
-                    <div class="landing-barra b1"></div>
-                    <div class="landing-barra b2"></div>
-                    <div class="landing-barra b3"></div>
-                    <div class="landing-barra b4"><span class="landing-brote">🌱</span></div>
-                  </div>
-                </div>
-                <div class="lm-panel lm-anillo-panel">
-                  <div class="lm-anillo"><i class="fa-solid fa-bullseye"></i></div>
-                  <b></b><s></s>
-                </div>
-              </div>
-            </div>
-            <div class="landing-flotante f1"><span class="lm-semaforo"><i></i><i></i><i></i></span></div>
-            <img class="landing-ilustracion landing-ilustracion-alcancia" src="{{ asset('img/landing/alcancia.svg') }}" alt="" />
-            <img class="landing-ilustracion landing-ilustracion-planta" src="{{ asset('img/landing/planta-monedas.svg') }}" alt="" />
-            <div class="landing-flotante f3"><i class="fa-solid fa-lightbulb"></i></div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <div class="landing-wrap">
-      <section class="landing-section">
-        <h2><i class="fa-solid fa-route landing-h2-icono" aria-hidden="true"></i> De registrar un gasto a cumplir una meta, en tres pasos</h2>
-
-        <div class="landing-pasos">
-          <div class="landing-paso">
-            <div class="landing-paso-imagen" aria-hidden="true"><img src="{{ asset('img/landing/billetera.svg') }}" alt="" /></div>
-            <p class="num">Paso 1</p>
-            <h3>Registra y analiza movimientos</h3>
-            <p>Registra ingresos y gastos, revisa tus saldos y conoce indicadores de tu situación financiera.</p>
-          </div>
-          <div class="landing-paso">
-            <div class="landing-paso-imagen" aria-hidden="true"><img src="{{ asset('img/landing/meta-bandera.svg') }}" alt="" /></div>
-            <p class="num">Paso 2</p>
-            <h3>Planifica y proyecta metas</h3>
-            <p>Define monto objetivo y plazo, ajusta planes de ahorro y simula escenarios para estimar el tiempo de cumplimiento.</p>
-          </div>
-          <div class="landing-paso">
-            <div class="landing-paso-imagen" aria-hidden="true"><img src="{{ asset('img/landing/brote.svg') }}" alt="" /></div>
-            <p class="num">Paso 3</p>
-            <h3>Cuida tu constancia</h3>
-            <p>Tu planta de ahorro, tu semáforo financiero y las recomendaciones financieras acompañan tus hábitos de ahorro.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="landing-section">
-        <h2><i class="fa-solid fa-star landing-h2-icono" aria-hidden="true"></i> Lo que hace distinto a Smart Ahorro</h2>
-        <p class="intro">La mayoría de apps de finanzas te muestran números. Esta también te ayuda a analizarlos, planificar tus metas y sostener el hábito.</p>
-
-        <div class="landing-features" style="margin-top:32px;">
-          <div class="landing-feature">
-            <div class="barra" style="background:var(--semaforo-verde);"><i class="fa-solid fa-traffic-light" aria-hidden="true"></i></div>
-            <div>
-              <h3>Semáforo financiero</h3>
-              <p>Un vistazo te dice si tu ahorro acumulado cubre tus próximos meses de gastos: verde, amarillo o rojo, o indeterminado si falta información.</p>
-            </div>
-          </div>
-          <div class="landing-feature">
-            <div class="barra" style="background:var(--acento);"><i class="fa-solid fa-seedling" aria-hidden="true"></i></div>
-            <div>
-              <h3>Planta de ahorro</h3>
-              <p>Aporta seguido y tu planta florece. Déjala unos días sin cuidar y se marchita — notas la falta de constancia antes de que se vuelva costumbre.</p>
-            </div>
-          </div>
-          <div class="landing-feature">
-            <div class="barra" style="background:var(--semaforo-amarillo);"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></div>
-            <div>
-              <h3>Metas, planes y simulaciones</h3>
-              <p>Calcula el aporte requerido según monto y plazo, ajusta planes de ahorro y proyecta escenarios antes de guardar cambios.</p>
-            </div>
-          </div>
-          <div class="landing-feature">
-            <div class="barra" style="background:var(--texto-principal);"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i></div>
-            <div>
-              <h3>Reportes y recomendaciones financieras</h3>
-              <p>Reportes e indicadores de tus hábitos de gasto junto con recomendaciones orientativas basadas en indicadores calculados por el sistema.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="landing-cta-final">
-        <div class="landing-cta-icono" aria-hidden="true"><img src="{{ asset('img/landing/alcancia.svg') }}" alt="" /></div>
-        <div>
-          <h2>Empieza a ahorrar con constancia</h2>
-          <p>Crea tu cuenta para comenzar a organizar tus finanzas.</p>
-        </div>
-        <a href="{{ route('register') }}" class="btn-primario"><i class="fa-solid fa-seedling" aria-hidden="true"></i> Crear cuenta gratis</a>
-      </section>
-
-      <footer class="landing-footer">
-        <span><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Smart Ahorro — Proyecto académico, SENA · ADSO</span>
-        <span>&copy; {{ date('Y') }}</span>
-      </footer>
-    </div>
-
-    <script src="{{ asset('js/theme-and-currency.js') }}"></script>
-  </body>
+        <div class="lp-preview-bottom"><div class="lp-goal"><svg viewBox="0 0 60 60" role="img" aria-label="Meta ilustrativa completada al 68 por ciento"><circle cx="30" cy="30" r="24" class="lp-ring-track"/><circle cx="30" cy="30" r="24" pathLength="100" stroke-dasharray="68 100" class="lp-ring" transform="rotate(-90 30 30)"/><text x="30" y="34" text-anchor="middle">68%</text></svg><div><strong>Mi próxima meta</strong><small>Fondo de emergencia</small></div></div><div class="lp-plant"><img src="{{ asset('img/planta/floreciendo.svg') }}" width="62" height="62" alt=""/><div><strong>¡Floreciendo!</strong><small>Planta de ahorro</small></div></div></div>
+        <figcaption>Vista conceptual · Los valores no corresponden a una cuenta real.</figcaption>
+      </figure>
+    </section>
+    <section id="beneficios" class="lp-section" aria-labelledby="lp-beneficios">
+      <div class="lp-section-heading"><span class="lp-eyebrow">TODO EN UN LUGAR</span><h2 id="lp-beneficios">Entiende, planifica y crece.</h2><p>Herramientas visuales para tomar decisiones más conscientes, a tu ritmo.</p></div>
+      <div class="lp-bento">
+        <article class="lp-feature lp-feature-wide"><div class="lp-feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-5 4 3 5-7m-4 0h4v4"/></svg></div><div><h3>Reportes y recomendaciones financieras</h3><p>Visualiza ingresos, gastos y saldos. Identifica patrones con análisis e indicadores y consulta recomendaciones orientativas.</p></div><div class="lp-mini-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div></article>
+        <article class="lp-feature lp-violet"><div class="lp-feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div><h3>Metas, planes y simulaciones</h3><p>Define tu objetivo, ajusta tus aportes y proyecta cuándo podrías alcanzarlo.</p><div class="lp-mini-progress" aria-hidden="true"><span></span></div></article>
+        <article class="lp-feature"><div class="lp-feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/></svg></div><h3>Semáforo financiero</h3><p>Consulta si tu ahorro acumulado cubre tus próximos meses de gastos. Si faltan datos, el estado será indeterminado.</p><div class="lp-traffic" aria-hidden="true"><i></i><i></i><i></i></div></article>
+        <article class="lp-feature lp-feature-wide lp-growing"><div class="lp-feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-9M12 16C4 16 2 11 3 6c6 0 9 4 9 10ZM12 13c0-6 4-10 9-10 1 7-3 10-9 10Z"/></svg></div><div><h3>Planta de ahorro</h3><p>Tu constancia se refleja en una planta que crece y cambia con tus hábitos. Cada aporte cuenta.</p></div><img class="lp-feature-plant" src="{{ asset('img/planta/floreciendo.svg') }}" width="110" height="110" loading="lazy" alt=""/></article>
+      </div>
+    </section>
+    <section id="como-funciona" class="lp-section" aria-labelledby="lp-pasos">
+      <div class="lp-section-heading"><span class="lp-eyebrow">EMPIEZA A TU RITMO</span><h2 id="lp-pasos">Tres pasos hacia tus metas.</h2></div>
+      <div class="lp-steps">
+        <article><div class="lp-step-top"><span>01</span><img src="{{ asset('img/landing/billetera.svg') }}" width="76" height="76" loading="lazy" alt=""/></div><h3>Registra tus movimientos</h3><p>Organiza tus ingresos y gastos para conocer tu saldo.</p></article>
+        <article><div class="lp-step-top"><span>02</span><img src="{{ asset('img/landing/meta-bandera.svg') }}" width="76" height="76" loading="lazy" alt=""/></div><h3>Planifica tus metas</h3><p>Elige un monto, un plazo y un plan de ahorro ajustable.</p></article>
+        <article><div class="lp-step-top"><span>03</span><img src="{{ asset('img/landing/brote.svg') }}" width="76" height="76" loading="lazy" alt=""/></div><h3>Cultiva la constancia</h3><p>Sigue tus aportes, tu planta y tus indicadores financieros.</p></article>
+      </div>
+    </section>
+    <section class="lp-final"><div><span>EL SIGUIENTE PASO ES TUYO</span><h2>Tu futuro empieza con una decisión.</h2><p>Empieza a organizar tus finanzas hoy, sin complicaciones.</p></div><a class="lp-button lp-final-button" href="{{ route('register') }}">Crear cuenta gratis <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></section>
+  </main>
+  <footer class="lp-wrap lp-footer"><span>Smart Ahorro · Proyecto académico SENA · ADSO</span><span>&copy; {{ date('Y') }}</span></footer>
+  <script src="{{ asset('js/theme-and-currency.js') }}"></script>
+</body>
 </html>

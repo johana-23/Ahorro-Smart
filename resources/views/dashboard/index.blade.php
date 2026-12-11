@@ -115,6 +115,11 @@
         </details>
       </x-slot:acciones>
       <p class="dashboard-periodo">{{ $periodoVisible($analisis['inicio'], $analisis['fin']) }}</p>
+      @php($escalaGrafica = max(1, $analisis['ingresos'], $analisis['gastos']))
+      <div class="sa-visual-flujo" aria-hidden="true">
+        <div><span>Ingresos</span><div class="sa-visual-pista"><span class="sa-visual-barra sa-visual-ingreso" style="--sa-ancho: {{ 100 * max(0, $analisis['ingresos']) / $escalaGrafica }}%"></span></div></div>
+        <div><span>Gastos</span><div class="sa-visual-pista"><span class="sa-visual-barra sa-visual-gasto" style="--sa-ancho: {{ 100 * max(0, $analisis['gastos']) / $escalaGrafica }}%"></span></div></div>
+      </div>
       <dl class="resumen-mensual-grid">
         <div class="resumen-mensual-dato">
           <dt><i class="fa-solid fa-arrow-down indicador-ingreso" aria-hidden="true"></i>Ingresos</dt>

@@ -78,6 +78,16 @@
         <p class="finanzas-muted">Escala común para ingresos y gastos; escala independiente para la magnitud del balance. Los importes y signos se muestran junto a las barras.</p>
       </div></details>
     </x-slot:acciones>
+    @if(count($datos['meses']))
+      <div class="sa-chart-legend" aria-hidden="true"><span class="sa-legend-ingreso">Ingresos</span><span class="sa-legend-gasto">Gastos</span><small>Misma escala · COP</small></div>
+      <div class="sa-chart-scroll" role="region" aria-label="Gráfica mensual de ingresos y gastos; valores exactos debajo" tabindex="0">
+        <div class="sa-chart-months" style="--sa-meses: {{ max(1,count($datos['meses'])) }}" aria-hidden="true">
+          @foreach($datos['meses'] as $m)
+            <div class="sa-chart-month"><div class="sa-chart-pair"><span class="sa-chart-column sa-visual-ingreso" style="--sa-alto: {{ 100 * max(0,$m['ingresos']) / $maxMes }}%" title="Ingresos {{ $dinero($m['ingresos']) }}"></span><span class="sa-chart-column sa-visual-gasto" style="--sa-alto: {{ 100 * max(0,$m['gastos']) / $maxMes }}%" title="Gastos {{ $dinero($m['gastos']) }}"></span></div><span class="sa-chart-month-label">{{ $m['mes'] }}{{ $m['parcial']?' · Parcial':'' }}</span></div>
+          @endforeach
+        </div>
+      </div>
+    @endif
     <div class="reporte-barras">
       @foreach($datos['meses'] as $m)
         <div class="reporte-mes">

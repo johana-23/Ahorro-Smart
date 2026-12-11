@@ -26,14 +26,11 @@
             <button type="submit" class="btn-primario">Guardar nombre</button>
         </form>
     </x-card>
-    <x-card titulo="Roles activos">
-        @forelse($rolesCuenta as $rol)
-            <p>{{ $rol['nombre'] }} ({{ $rol['codigo'] }})</p>
-        @empty
+    @if(empty($rolesCuenta))
+        <x-card titulo="Acceso a tu cuenta">
             <p>No tienes roles activos asignados. Puedes consultar y actualizar tu cuenta personal.</p>
-        @endforelse
-        <p>Los roles y permisos son administrados por Spring Boot.</p>
-    </x-card>
+        </x-card>
+    @endif
     @php
         $identidad = request()->attributes->get('spring_identity');
         $puede = fn (...$permisos) => \App\Support\NavegacionRbac::permite($identidad, ...$permisos);
