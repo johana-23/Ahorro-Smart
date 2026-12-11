@@ -16,7 +16,8 @@ final class ReporteController extends Controller
             $hoy = now('America/Bogota')->toDateString();
             $consulta = $this->api->filtros($request, $hoy);
             $datos = $this->api->consultar($request, $consulta);
-            return response()->view('reportes.index', compact('datos', 'hoy'))->header('Cache-Control', 'no-store');
+            $enlaces = array_replace($consulta,['inicio'=>$datos['resumen']['inicio'],'fin'=>$datos['resumen']['fin']]);
+            return response()->view('reportes.index', compact('datos', 'hoy', 'enlaces'))->header('Cache-Control', 'no-store');
         } catch (MovimientoApiException $e) {
             if ($e->status === 401) {
                 $request->session()->invalidate();

@@ -26,6 +26,10 @@ tbody tr.primera-fila { page-break-before: avoid; }
 .num { text-align: right; }
 .seccion { margin-bottom: 6pt; }
 .compacta { page-break-inside: avoid; }
+/* Solo la gráfica opcional; los documentos normales conservan las tablas originales. */
+.grafica-pdf-pista { height: 7pt; background: #F1F7F6; margin-bottom: 3pt; }
+.grafica-pdf-ingreso { height: 7pt; background: #287D78; }
+.grafica-pdf-gasto { height: 7pt; background: #B66A5E; }
 </style>
 </head>
 <body>
@@ -43,9 +47,13 @@ tbody tr.primera-fila { page-break-before: avoid; }
             'Resumen financiero', 'Totales historial', 'Reserva actual', 'Ahorro del periodo' => [67,33],
             'Historial' => [9,11,13,12,19,9,9,9,9],
             'Meses' => [8,9,9,18,6,10,10,10,10,10],
+            'Gráfica mensual' => [16,42,42],
             'Metas actuales' => [6,17,11,10,10,12,12,10,12],
             default => [],
         };
+        $esGrafica = $t['nombre'] === 'Gráfica mensual';
+        $maxGrafica = 1;
+        if ($esGrafica) foreach ($t['filas'] as $fila) $maxGrafica = max($maxGrafica,$fila[1],$fila[2]);
         // Las tablas de dos columnas con hasta 16 filas breves caben normalmente
         // en una página horizontal. Las tablas extensas siguen siendo divisibles.
         $compacta = count($t['filas']) <= (count($t['cabeceras']) === 2 ? 16 : 7);
@@ -65,7 +73,7 @@ tbody tr.primera-fila { page-break-before: avoid; }
             </tr></thead>
             <tbody>
                 @forelse($t['filas'] as $fila)
-                    <tr @if($loop->first) class="primera-fila" @endif>@foreach($fila as $v)<td @if(is_int($v) || is_float($v)) class="num" @endif>{{ is_int($v) || is_float($v) ? number_format($v, is_int($v) ? 0 : 2, ',', '.') : $v }}</td>@endforeach</tr>
+                    <tr @if($loop->first) class="primera-fila" @endif>@foreach($fila as $col => $v)<td @if(is_int($v) || is_float($v)) class="num" @endif>@if($esGrafica && $col > 0)<div class="grafica-pdf-pista"><div class="{{ $col === 1 ? 'grafica-pdf-ingreso' : 'grafica-pdf-gasto' }}" style="width:{{ number_format(100 * $v / $maxGrafica, 3, '.', '') }}%"></div></div>@endif{{ is_int($v) || is_float($v) ? number_format($v, is_int($v) ? 0 : 2, ',', '.') : $v }}</td>@endforeach</tr>
                 @empty
                     <tr class="primera-fila"><td colspan="{{ count($t['cabeceras']) }}">No hay registros.</td></tr>
                 @endforelse

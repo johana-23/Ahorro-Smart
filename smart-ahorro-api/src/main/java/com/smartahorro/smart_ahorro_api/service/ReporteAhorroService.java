@@ -1,6 +1,7 @@
 package com.smartahorro.smart_ahorro_api.service;
 
 import com.smartahorro.smart_ahorro_api.dto.AnalisisFinancieroResponse;
+import com.smartahorro.smart_ahorro_api.dto.FiltroHistorial;
 import com.smartahorro.smart_ahorro_api.dto.ReporteAhorroResponse;
 import com.smartahorro.smart_ahorro_api.dto.ReporteAhorroResponse.*;
 import com.smartahorro.smart_ahorro_api.exception.MovimientoException;
@@ -33,12 +34,16 @@ public class ReporteAhorroService {
     /** Uso interno por ReporteFinancieroService: mismo usuario, período y transacción. */
     @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
     public ReporteAhorroResponse consultar(AnalisisFinancieroResponse resumen) {
+        return consultar(resumen,FiltroHistorial.todos(),aportes.agruparAportes(resumen.usuarioId(),resumen.inicio(),resumen.cortePeriodo()));
+    }
+    @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+    public ReporteAhorroResponse consultar(AnalisisFinancieroResponse resumen,FiltroHistorial filtros,List<GrupoAporte> grupos) {
         long usuario=resumen.usuarioId();
         var inicio=resumen.inicio(); var fin=resumen.fin(); var corte=resumen.cortePeriodo();
         var ahora=resumen.contextoActual().consultadoEn();
         var total=new Acumulador();
         Map<Long,Acumulador> porMeta=new HashMap<>();
-        for (var grupo:aportes.agruparAportes(usuario,inicio,corte)) {
+        for (var grupo:grupos) {
             total.agregar(grupo);
             porMeta.computeIfAbsent(grupo.metaId(),k->new Acumulador()).agregar(grupo);
         }
@@ -55,6 +60,8 @@ public class ReporteAhorroService {
                 case "cancelada" -> { canceladasCantidad++; canceladas=canceladas.add(m.getMontoActual()); }
                 default -> throw new IllegalStateException("Estado de meta no reconocido");
             }
+            if ((!filtros.metas().isEmpty()&&!filtros.metas().contains(m.getId()))
+                    || (!filtros.estadosMeta().isEmpty()&&!filtros.estadosMeta().contains(m.getEstadoMeta()))) continue;
             detalleMetas.add(new Meta(m.getId(),m.getNombreMeta(),m.getEstadoMeta(),m.getFechaInicio(),
                     m.getFechaLimite(),m.getMontoObjetivo(),m.getMontoActual(),m.getProgreso(),
                     "cancelada".equals(m.getEstadoMeta()) ? null : m.getMontoObjetivo().subtract(m.getMontoActual()).max(CERO),
@@ -66,7 +73,10 @@ public class ReporteAhorroService {
                     c.vencidasActivas(),c.pendienteVencidoActivo()));
         }
         var vacias=new CuotasPeriodo(0,CERO,CERO,CERO,0,CERO);
+        var idsMetas=detalleMetas.stream().map(Meta::id).collect(java.util.stream.Collectors.toSet());
         List<Plan> detallePlanes=planes.listarPorUsuario(usuario).stream()
+                .filter(p->idsMetas.contains(p.metaId()))
+                .filter(p->filtros.estadosPlan().isEmpty()||filtros.estadosPlan().contains(p.estado()))
                 .map(p->new Plan(p.id(),p.metaId(),p.estado(),p.fechaInicio(),p.fechaFin(),p.frecuencia(),
                         p.montoAporte(),cuotas.getOrDefault(p.id(),vacias))).toList();
         return new ReporteAhorroResponse(inicio,fin,corte,ahora,

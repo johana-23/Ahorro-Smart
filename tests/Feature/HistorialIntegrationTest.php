@@ -27,6 +27,9 @@ class HistorialIntegrationTest extends TestCase
     }
     private function preparar(array $datos,int $status=200): void
     {
+        // Reemplazar las simulaciones anteriores sin permitir tráfico HTTP real.
+        Http::swap(new \Illuminate\Http\Client\Factory($this->app['events']));
+        Http::preventStrayRequests();
         Http::fake(fn($r)=>match(parse_url($r->url(),PHP_URL_PATH)) {
             '/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),
             '/api/v1/perfil'=>Http::response(['usuarioId'=>123,'nombreUsuario'=>'Johana']),
@@ -94,4 +97,28 @@ class HistorialIntegrationTest extends TestCase
         }
         $this->withSession($this->sesion())->get($url.'pdf'.$q.'&pagina=1')->assertStatus(400);
     }
+    public function test_multicriterio_normaliza_listas_y_conserva_enlaces(): void
+    {
+        $d=$this->datos();$d['pagina']=1;$d['tamano']=20;$d['totalRegistros']=1;$d['totalPaginas']=1;
+        $d['filtros']=['tipo'=>null,'categoriaId'=>null,'sinClasificar'=>false,'tipos'=>['INGRESO','GASTO'],'categorias'=>[8,9],
+            'tiposGasto'=>['variable'],'montoMin'=>50,'orden'=>'monto_mayor'];
+        $d['opciones']=['categorias'=>[['id'=>8,'nombre'=>'Otros'],['id'=>9,'nombre'=>'Salud']],'metas'=>[]];
+        $this->preparar($d);
+        $q='inicio=2026-11-01&fin=2026-11-30&tipos[]=INGRESO&tipos[]=GASTO&categorias[]=8&categorias[]=9&tiposGasto[]=variable&montoMin=50&orden=monto_mayor';
+        $this->withSession($this->sesion())->get('/historial?'.$q)->assertOk()->assertSee('Filtros avanzados')->assertSee('Personalizar exportación')->assertSee('Salud');
+        Http::assertSent(function($r){parse_str(parse_url($r->url(),PHP_URL_QUERY)??'',$q);return parse_url($r->url(),PHP_URL_PATH)==='/api/v1/historial'
+            &&($q['tipos']??null)==='INGRESO,GASTO'&&($q['categorias']??null)==='8,9'&&($q['montoMin']??null)==='50';});
+        Http::assertNotSent(fn($r)=>parse_url($r->url(),PHP_URL_PATH)==='/api/v1/categorias');
+        $d['filtros']['categorias']=[8];$this->preparar($d);
+        $this->withSession($this->sesion())->get('/historial?'.$q)->assertStatus(502);
+    }
+
+    public function test_multicriterio_rechaza_listas_y_rangos_invalidos(): void
+    {
+        $this->preparar($this->datos());
+        foreach(['tipos[]=GASTO&tipos[]=GASTO','categorias[]=-1','montoMin=100&montoMax=10','montoMin=1.001','orden=invalido','tipos[]=AJENO','metas[a]=2'] as $q)
+            $this->withSession($this->sesion())->get('/historial?'.$q)->assertStatus(400);
+        Http::assertNotSent(fn($r)=>parse_url($r->url(),PHP_URL_PATH)==='/api/v1/historial');
+    }
+
 }

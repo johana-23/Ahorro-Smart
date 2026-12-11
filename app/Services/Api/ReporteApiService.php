@@ -12,15 +12,9 @@ final class ReporteApiService
 
     public function filtros(Request $r, string $hoy): array
     {
-        $q = $r->query();
-        if ($q === []) return [];
-        $inicio = $q['inicio'] ?? null; $fin = $q['fin'] ?? null;
-        if (count($q) !== 2 || !AnalisisFinancieroApiService::fechaValida($inicio)
-            || !AnalisisFinancieroApiService::fechaValida($fin) || $inicio > $fin || $fin > $hoy
-            || $this->meses($inicio,$fin) > 120) {
-            throw new MovimientoApiException(400,'BAD_REQUEST','Indica ambas fechas válidas, sin fechas futuras y con un máximo de 120 meses calendario.');
-        }
-        return ['inicio'=>$inicio,'fin'=>$fin];
+        $p=\App\Support\FiltrosConsultaFinanciera::normalizar($r->query(),$hoy,false);
+        if(isset($p['inicio'])&&$this->meses($p['inicio'],$p['fin'])>120) throw new MovimientoApiException(400,'BAD_REQUEST','El reporte admite hasta 120 meses calendario.');
+        return $p;
     }
 
     private function meses(string $inicio, string $fin): int
@@ -109,7 +103,10 @@ final class ReporteApiService
         if (($a['usuarioId']??null)!==$id || ($a['moneda']??null)!=='COP' || ($a['zonaHoraria']??null)!=='America/Bogota'
             || !is_bool($a['incluyeDiaEnCurso']??null) || !in_array($a['estadoDatos']??null,['SIN_MOVIMIENTOS','SOLO_INGRESOS','SOLO_GASTOS','CON_MOVIMIENTOS'],true)) $this->invalido();
         $this->periodo($a);
-        if ($q!==[] && ($a['inicio']!==$q['inicio'] || $a['fin']!==$q['fin'])) $this->invalido();
+        if (isset($q['inicio']) && ($a['inicio']!==$q['inicio'] || $a['fin']!==$q['fin'])) $this->invalido();
+        $f=$d['filtros']??['tipo'=>null,'categoriaId'=>null,'sinClasificar'=>false];
+        if (!\App\Support\FiltrosConsultaFinanciera::coinciden($f,$q)
+            || (isset($d['opciones'])&&!\App\Support\FiltrosConsultaFinanciera::opcionesValidas($d['opciones']))) $this->invalido();
         $this->numeros($a,['ingresos','gastos','balance','gastosFijos','gastosVariables','gastosSinClasificar']);
         $this->numeros($a,['porcentajeVariable'],true);
         $this->cantidades($a,['cantidadIngresos','cantidadGastos','cantidadGastosSinClasificar','movimientosSinHora']);
@@ -140,7 +137,7 @@ final class ReporteApiService
         $this->ahorro($this->objeto($d['ahorro']??null),$a,$c);
         if ($exportacion) {
             $h=app(HistorialApiService::class)->validarDatos($respuesta['historial']??null,$id,
-                ['inicio'=>$a['inicio'],'fin'=>$a['fin']],true);
+                array_replace($q,['inicio'=>$a['inicio'],'fin'=>$a['fin']]),true);
             if ($h['cortePeriodo']!==$a['cortePeriodo'] || count($d['ahorro']['metas'])+count($d['ahorro']['planes'])>500) $this->invalido();
             foreach (['ingresos','gastos','balance','cantidadIngresos','cantidadGastos'] as $k) {
                 if ($h['totales'][$k] != $a[$k]) $this->invalido();

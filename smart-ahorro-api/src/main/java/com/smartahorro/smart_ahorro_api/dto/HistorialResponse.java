@@ -9,7 +9,7 @@ import java.util.List;
 public record HistorialResponse(long usuarioId, String moneda, String zonaHoraria,
         LocalDate inicio, LocalDate fin, LocalDateTime cortePeriodo, boolean incluyeDiaEnCurso,
         FiltroHistorial filtros, int pagina, int tamano, long totalRegistros, long totalPaginas,
-        Totales totales, List<RegistroHistorialResponse> registros) {
+        Totales totales, List<RegistroHistorialResponse> registros, OpcionesConsultaFinanciera opciones) {
     public HistorialResponse { registros = List.copyOf(registros); }
 
     public record Totales(BigDecimal ingresos, BigDecimal gastos, BigDecimal balance,

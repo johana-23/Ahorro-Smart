@@ -6,7 +6,7 @@
   @php
     $f = $datos['filtros']; $t = $datos['totales'];
     $dinero = fn($v) => $v === null ? 'No determinado' : '$ '.number_format($v, 2, ',', '.');
-    $cat = $f['sinClasificar'] ? 'sin' : ($f['categoriaId'] === null ? '' : (string)$f['categoriaId']);
+    $opcionesConsulta = $datos['opciones'] ?? ['categorias'=>array_map(fn($c)=>['id'=>$c['id'],'nombre'=>$c['nombreCategoria']],$categorias),'metas'=>[]];
     // Solo presentación: ícono y color de cada tipo de registro y de cada total.
     $iconoTipo = ['INGRESO'=>['fa-arrow-trend-up','ingreso'],'GASTO'=>['fa-arrow-trend-down','gasto'],'NORMAL'=>['fa-piggy-bank','ahorro'],'DEVOLUCION'=>['fa-rotate-left','devolucion'],'REVERSION_APORTE'=>['fa-arrow-rotate-left','devolucion'],'COMPENSACION_DEVOLUCION'=>['fa-right-left','ahorro'],'SALDO_INICIAL'=>['fa-seedling','ahorro'],'AJUSTE_INICIAL_AUMENTO'=>['fa-circle-arrow-up','ahorro'],'AJUSTE_INICIAL_DISMINUCION'=>['fa-circle-arrow-down','devolucion'],'VERSION_PLAN'=>['fa-calendar-check','plan'],'SALDO_INICIAL_DISPONIBLE'=>['fa-wallet','saldo'],'AJUSTE_SALDO_INICIAL'=>['fa-sliders','saldo']];
     $estiloTotal = ['ingresos'=>['fa-arrow-trend-up','ingresos'],'gastos'=>['fa-arrow-trend-down','gastos'],'balance'=>['fa-scale-balanced','balance'],'aportesNuevos'=>['fa-circle-plus','fijos'],'devoluciones'=>['fa-rotate-left','variables'],'transferenciasNetasAReserva'=>['fa-right-left','balance'],'variacionReservaDeclarada'=>['fa-chart-line','fijos'],'saldoInicialOriginalRegistrado'=>['fa-wallet','proporcion'],'diferenciaAjustesSaldoInicial'=>['fa-sliders','sinclasificar']];
@@ -19,25 +19,18 @@
         <details class="dashboard-info"><summary aria-label="Más información"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="dashboard-info-panel">
           <p>Período: {{ $datos['inicio'] }} a {{ $datos['fin'] }} · Corte: {{ str_replace('T',' ',$datos['cortePeriodo']) }} · Colombia · COP</p>
           @if($datos['incluyeDiaEnCurso'])<p>El día actual está incompleto; el resultado corresponde a la hora de corte.</p>@endif
-          <p>La categoría se aplica únicamente cuando seleccionas Todos o Gasto.</p>
+          <p>Combina los tipos de registro con los filtros específicos de cada grupo.</p>
         </div></details>
       </div>
     </x-slot:acciones>
     <form data-date-range method="GET" action="{{ route('historial.index') }}" class="finanzas-filtros">
       <div class="campo"><label for="inicio"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Desde</label><input type="date" id="inicio" name="inicio" min="1000-01-01" max="{{ $hoy }}" value="{{ $datos['inicio'] }}" required></div>
       <div class="campo"><label for="fin"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Hasta</label><input type="date" id="fin" name="fin" min="1000-01-01" max="{{ $hoy }}" value="{{ $datos['fin'] }}" required></div>
-      <div class="campo"><label for="tipo"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Tipo de registro</label><select name="tipo" id="tipo">
-        <option value="">Todos</option>
-        @foreach($tipos as $k=>$nombre)<option value="{{ $k }}" @selected($f['tipo']===$k)>{{ $nombre }}</option>@endforeach
-      </select></div>
-      <div class="campo"><label for="categoriaId"><i class="fa-solid fa-tag" aria-hidden="true"></i> Categoría (solo gastos)</label><select name="categoriaId" id="categoriaId">
-        <option value="">Todas</option><option value="sin" @selected($cat==='sin')>Sin clasificar</option>
-        @foreach($categorias as $c)<option value="{{ $c['id'] }}" @selected($cat===(string)$c['id'])>{{ $c['nombreCategoria'] }}</option>@endforeach
-      </select></div>
       <div class="campo"><label for="tamano"><i class="fa-solid fa-list-ol" aria-hidden="true"></i> Registros por página (1–50)</label><input type="number" name="tamano" id="tamano" min="1" max="50" value="{{ $datos['tamano'] }}" required></div>
+      @include('consultas.filtros',['filtros'=>$f,'opciones'=>$opcionesConsulta])
       <div class="finanzas-acciones">
         <button type="submit" class="btn-primario btn-gradiente"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtrar</button>
-        <a class="btn-secundario" href="{{ route('historial.index') }}"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Mes actual</a>
+        <a class="btn-secundario" href="{{ route('historial.index') }}"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Limpiar filtros</a>
       </div>
     </form>
     @php($descarga = \Illuminate\Support\Arr::except($enlaces,['pagina','tamano']))
@@ -48,6 +41,7 @@
     <p>Exporta todos los registros filtrados (máximo 500), no solo la página visible. Se consultan nuevamente al descargar.</p>
     </div></details>
     </div>
+    @include('consultas.exportar',['rutaExportar'=>'historial.exportar','esReporte'=>false,'descarga'=>$descarga])
   </x-card>
   <div class="finanzas-grid historial-totales">
     @foreach(['ingresos'=>'Ingresos registrados','gastos'=>'Gastos registrados','balance'=>'Balance registrado','aportesNuevos'=>'Aportes nuevos','devoluciones'=>'Devoluciones','transferenciasNetasAReserva'=>'Transferencias netas a reserva','variacionReservaDeclarada'=>'Variación de reserva declarada','saldoInicialOriginalRegistrado'=>'Saldo inicial original (si está incluido)','diferenciaAjustesSaldoInicial'=>'Diferencia de ajustes del saldo inicial'] as $k=>$nombre)

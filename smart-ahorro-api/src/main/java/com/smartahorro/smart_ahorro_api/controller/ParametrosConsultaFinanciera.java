@@ -6,6 +6,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Set;
+import java.util.List;
+import java.util.HashSet;
+import java.util.Arrays;
+import java.math.BigDecimal;
 import org.springframework.util.MultiValueMap;
 
 /** Valida parámetros HTTP antes de invocar los servicios de consulta. */
@@ -24,6 +28,34 @@ final class ParametrosConsultaFinanciera {
         }
     }
 
+    static Set<String> permitidos(boolean paginacion) {
+        var claves = new HashSet<>(Set.of("inicio","fin","tipo","categoriaId","sinClasificar","tipos","categorias","incluirSinClasificar","tiposGasto","origen","metas","montoMin","montoMax","buscar","orden","estadosMeta","estadosPlan"));
+        if(paginacion) claves.addAll(Set.of("pagina","tamano"));
+        return claves;
+    }
+    private List<String> lista(String nombre) {
+        String v=valor(nombre);
+        if(v==null) return List.of();
+        if(v.length()>1000) throw MovimientoException.invalido("Lista demasiado extensa.");
+        return Arrays.asList(v.split(",",-1));
+    }
+    private List<Long> ids(String nombre) {
+        return lista(nombre).stream().map(v->{
+            try { if(!v.matches("[1-9][0-9]{0,18}")) throw new NumberFormatException(); return Long.valueOf(v); }
+            catch(NumberFormatException ex) { throw MovimientoException.invalido("Identificador inválido."); }
+        }).toList();
+    }
+    private BigDecimal monto(String nombre) {
+        String v=valor(nombre);
+        if(v==null) return null;
+        if(!v.matches("[0-9]{1,10}(\\.[0-9]{1,2})?")) throw MovimientoException.invalido("Monto inválido.");
+        return new BigDecimal(v);
+    }
+    private boolean booleano(String nombre) {
+        String v=valor(nombre);
+        if(v!=null && !Set.of("true","false").contains(v)) throw MovimientoException.invalido("Filtro booleano inválido.");
+        return "true".equals(v);
+    }
     private String valor(String nombre) { return parametros.getFirst(nombre); }
 
     record Periodo(LocalDate inicio, LocalDate fin) {}
@@ -78,6 +110,11 @@ final class ParametrosConsultaFinanciera {
         if (sin != null && !"true".equals(sin) && !"false".equals(sin)) {
             throw MovimientoException.invalido("sinClasificar debe ser true o false.");
         }
-        return new FiltroHistorial(tipo, categoria, "true".equals(sin));
+        List<FiltroHistorial.Tipo> tipos;
+        try { tipos=lista("tipos").stream().map(FiltroHistorial.Tipo::valueOf).toList(); }
+        catch(IllegalArgumentException ex) { throw MovimientoException.invalido("Tipo de registro inválido."); }
+        return new FiltroHistorial(tipo, categoria, "true".equals(sin), tipos, ids("categorias"), booleano("incluirSinClasificar"),
+                lista("tiposGasto"), valor("origen"), ids("metas"), monto("montoMin"), monto("montoMax"), valor("buscar"),
+                valor("orden")==null?"recientes":valor("orden"), lista("estadosMeta"), lista("estadosPlan"));
     }
 }

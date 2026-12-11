@@ -181,4 +181,50 @@ class HistorialReportesRestMySqlIntegrationTests {
         mvc.perform(get(HISTORIAL+"/exportacion").header("Authorization",a.token())
                 .param("inicio",DIA.toString()).param("fin",DIA.toString())).andExpect(status().isBadRequest());
     }
+    @Test void multicriterioCompartePaginaTotalesGraficasYExportacion() throws Exception {
+        var a=cuenta(); var b=cuenta();
+        var cats=jdbc.queryForList("SELECT idcategoria FROM categoria ORDER BY idcategoria LIMIT 3",Long.class);
+        assertEquals(3,cats.size());
+        ingreso(a,"150"); ingreso(a,"200");
+        jdbc.update("UPDATE ingreso SET origen_ingreso=IF(monto=150,'Salario','Otro'),descripcion='Común' WHERE usuario_idusuario=?",a.id());
+        gasto(a,"20",cats.get(0)); gasto(a,"60",cats.get(1)); gasto(a,"100",cats.get(2)); gasto(a,"80",null);
+        gasto(a,"70",cats.get(1));
+        jdbc.update("UPDATE gasto SET tipo_gasto=IF(monto=70,'fijo','variable'),descripcion='Común' WHERE usuario_idusuario=?",a.id());
+        gasto(b,"999",cats.get(1)); ingreso(b,"999");
+        var q=new org.springframework.util.LinkedMultiValueMap<String,String>();
+        q.add("inicio",DIA.toString());q.add("fin",DIA.toString());q.add("tipos","INGRESO,GASTO");
+        q.add("categorias",cats.get(0)+","+cats.get(1));q.add("incluirSinClasificar","true");
+        q.add("tiposGasto","variable");q.add("origen","Salario");q.add("montoMin","30.00");q.add("montoMax","180.00");
+        q.add("buscar","Común");q.add("orden","monto_mayor");
+        mvc.perform(get(HISTORIAL).header("Authorization",a.token()).params(q).param("tamano","1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalRegistros").value(3))
+                .andExpect(jsonPath("$.totales.ingresos").value(150)).andExpect(jsonPath("$.totales.gastos").value(140))
+                .andExpect(jsonPath("$.registros[0].monto").value(150)).andExpect(jsonPath("$.filtros.tipos.length()").value(2));
+        mvc.perform(get(HISTORIAL).header("Authorization",a.token()).params(q).param("tamano","1").param("pagina","2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.registros[0].monto").value(80));
+        mvc.perform(get(REPORTES).header("Authorization",a.token()).params(q))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.resumen.ingresos").value(150))
+                .andExpect(jsonPath("$.resumen.gastos").value(140)).andExpect(jsonPath("$.resumen.balance").value(10))
+                .andExpect(jsonPath("$.meses[0].gastos").value(140)).andExpect(jsonPath("$.categorias.length()").value(2))
+                .andExpect(jsonPath("$.resumen.gastosVariables").value(140));
+        mvc.perform(get(HISTORIAL+"/exportacion").header("Authorization",a.token()).params(q))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.registros.length()").value(3))
+                .andExpect(jsonPath("$.totales.gastos").value(140));
+        mvc.perform(get(REPORTES+"/exportacion").header("Authorization",a.token()).params(q))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.historial.registros.length()").value(3))
+                .andExpect(jsonPath("$.historial.totales.gastos").value(140)).andExpect(jsonPath("$.reporte.resumen.gastos").value(140));
+    }
+
+    @Test void multicriterioRechazaListasMontosYParametrosInvalidos() throws Exception {
+        var a=cuenta();
+        for(String ruta:new String[]{HISTORIAL,REPORTES,HISTORIAL+"/exportacion",REPORTES+"/exportacion"}) {
+            for(String[] p:new String[][]{{"tipos","GASTO,GASTO"},{"tipos","GASTO,AJENO"},{"categorias","1,-1"},
+                    {"tiposGasto","otro"},{"metas","0"},{"estadosMeta","otro"},{"estadosPlan","otro"},
+                    {"montoMin","1.001"},{"montoMax","10000000000"},{"orden","DROP TABLE"},{"incluirSinClasificar","1"}})
+                mvc.perform(get(ruta).header("Authorization",a.token()).param(p[0],p[1])).andExpect(status().isBadRequest());
+            mvc.perform(get(ruta).header("Authorization",a.token()).param("montoMin","100").param("montoMax","10"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
 }

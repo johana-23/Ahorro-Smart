@@ -7,7 +7,7 @@ import java.util.List;
 
 /** Indicadores de un único período; el contexto actual se etiqueta en el resumen. */
 public record ReporteResponse(AnalisisFinancieroResponse resumen,
-        List<Mes> meses, List<Categoria> categorias, ReporteAhorroResponse ahorro) {
+        List<Mes> meses, List<Categoria> categorias, ReporteAhorroResponse ahorro, FiltroHistorial filtros, OpcionesConsultaFinanciera opciones) {
     public ReporteResponse {
         meses = List.copyOf(meses);
         categorias = List.copyOf(categorias);

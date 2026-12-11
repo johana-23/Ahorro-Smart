@@ -5,6 +5,8 @@
 @section('content')
 @php
   $a=$datos['resumen']; $c=$a['contextoActual']; $cap=$c['capacidadAhorro'];
+  $f=$datos['filtros'] ?? ['tipo'=>null,'categoriaId'=>null,'sinClasificar'=>false];
+  $descarga=$enlaces;
   $s=$datos['ahorro']; $r=$s['reservaActual']; $mov=$s['movimientosPeriodo'];
   $dinero=fn($v)=>$v===null?'No determinado':'$'.number_format($v,2,',','.').' COP';
   $porcentaje=fn($v)=>$v===null?'No determinado':number_format($v,1,',','.').' %';
@@ -21,7 +23,7 @@
   $maxTipo=max(1,$a['gastosFijos'],$a['gastosVariables']);
 @endphp
 <div class="finanzas-secciones analisis reportes">
-  <x-card titulo="Período del reporte" class="analisis-periodo">
+  <x-card titulo="Filtros del reporte" class="analisis-periodo">
     <x-slot:acciones>
       <div class="analisis-chips">
         <span class="dashboard-chip analisis-chip-estado"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{ $estado[$a['estadoDatos']] }}</span>
@@ -38,21 +40,24 @@
         <div class="campo"><label for="inicio">Fecha inicial</label><input type="date" name="inicio" id="inicio" min="1000-01-01" max="{{ $hoy }}" value="{{ $a['inicio'] }}" required></div>
         <div class="campo"><label for="fin">Fecha final</label><input type="date" name="fin" id="fin" min="1000-01-01" max="{{ $hoy }}" value="{{ $a['fin'] }}" required></div>
       </div>
+      @include('consultas.filtros',['filtros'=>$f,'opciones'=>$datos['opciones'] ?? ['categorias'=>[],'metas'=>[]]])
       <div class="finanzas-acciones">
-        <button type="submit" class="btn-gradiente"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Consultar período</button>
-        <a href="{{ route('reportes.index') }}" class="btn-secundario"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Últimos seis meses</a>
+        <button type="submit" class="btn-gradiente"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Aplicar filtros</button>
+        <a href="{{ route('reportes.index') }}" class="btn-secundario"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Limpiar filtros</a>
       </div>
     </form>
     <div class="reportes-exportar">
       @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_HISTORIAL'))
-        <a class="btn-secundario reportes-btn-icono reportes-btn-historial" title="Ver historial del período" href="{{ route('historial.index',['inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span class="reportes-oculto">Ver historial del período</span></a>
+        <a class="btn-secundario reportes-btn-icono reportes-btn-historial" title="Ver historial del período" href="{{ route('historial.index',$descarga) }}"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span class="reportes-oculto">Ver historial del período</span></a>
       @endif
-      <a class="btn-secundario reportes-btn-icono reportes-btn-pdf" title="Descargar PDF" href="{{ route('reportes.exportar',['formato'=>'pdf','inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span class="reportes-oculto">Descargar PDF</span></a>
-      <a class="btn-secundario reportes-btn-icono reportes-btn-excel" title="Descargar Excel" href="{{ route('reportes.exportar',['formato'=>'xlsx','inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}"><i class="fa-solid fa-file-excel" aria-hidden="true"></i><span class="reportes-oculto">Descargar Excel</span></a>
+      <a class="btn-secundario reportes-btn-icono reportes-btn-pdf" title="Descargar PDF" href="{{ route('reportes.exportar',['formato'=>'pdf']+$descarga) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span class="reportes-oculto">Descargar PDF</span></a>
+      <a class="btn-secundario reportes-btn-icono reportes-btn-excel" title="Descargar Excel" href="{{ route('reportes.exportar',['formato'=>'xlsx']+$descarga) }}"><i class="fa-solid fa-file-excel" aria-hidden="true"></i><span class="reportes-oculto">Descargar Excel</span></a>
       <details class="dashboard-info"><summary aria-label="Más información"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="dashboard-info-panel">
         <p class="finanzas-muted">Incluye el reporte y el historial del período. Máximo 500 registros y 500 metas/versiones de planes en conjunto. Se consultan nuevamente al descargar.</p>
       </div></details>
     </div>
+    @include('consultas.exportar',['rutaExportar'=>'reportes.exportar','esReporte'=>true,'descarga'=>$descarga])
+    <p class="consulta-ayuda">Los movimientos y las gráficas del período respetan los filtros. El saldo disponible y la reserva global se mantienen como contexto actual. Las listas de metas y planes actuales se filtran por meta y estado, no por fecha del movimiento.</p>
   </x-card>
   @php
     // Solo presentación: color e icono de cada indicador.
@@ -184,7 +189,7 @@
         @endif
       </article>
     @empty
-      <div class="analisis-vacio"><i class="fa-solid fa-bullseye" aria-hidden="true"></i><p>No hay metas registradas.</p></div>
+      <div class="analisis-vacio"><i class="fa-solid fa-bullseye" aria-hidden="true"></i><p>No hay metas registradas que coincidan con la selección.</p></div>
     @endforelse
   </x-card>
   <x-card titulo="Planes de ahorro y cuotas" class="reportes-planes">
@@ -210,7 +215,7 @@
         @endif
       </article>
     @empty
-      <div class="analisis-vacio"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><p>No hay planes registrados.</p></div>
+      <div class="analisis-vacio"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><p>No hay planes registrados que coincidan con la selección.</p></div>
     @endforelse
   </x-card>
 </div>

@@ -107,6 +107,6 @@ public class HistorialFinancieroService {
                 nuevos,devoluciones,inconsistentes==0?neto.setScale(2):null,
                 inconsistentes==0?declarada.setScale(2):null,inconsistentes,original,ajustes,caj,cp,sinHora);
         return new HistorialResponse(usuario,"COP","America/Bogota",inicio,fin,corte,fin.equals(hoy),
-                filtros,pagina,tamano,total,paginas,totales,registros);
+                filtros,pagina,tamano,total,paginas,totales,registros,historial.opciones(usuario));
     }
 }

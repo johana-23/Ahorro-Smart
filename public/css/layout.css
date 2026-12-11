@@ -1993,3 +1993,66 @@ i.fa-list[class]::before,i.fa-list-ul[class]::before,i.fa-bars[class]::before { 
 @media (prefers-reduced-motion:reduce) {
   .sa-shell .sidebar nav a,.sa-shell .usuario :where(.theme-toggle,.header-notifications,.perfil) { transition:none; transform:none; }
 }
+
+/* ROL11: controles compartidos de consulta, sin cambiar los estilos de exportación. */
+.consulta-multi {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto-principal);
+  margin: 10px 0;
+}
+.consulta-multi > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+  list-style: none;
+  min-height: 36px;
+}
+.consulta-multi > summary::-webkit-details-marker { display: none; }
+.consulta-multi > summary::after {
+  content: '';
+  margin-left: auto;
+  border-right: 2px solid var(--texto-secundario);
+  border-bottom: 2px solid var(--texto-secundario);
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+}
+.consulta-multi[open] > summary::after { transform: rotate(225deg); }
+.consulta-multi > summary i { color: var(--texto-marca); }
+.consulta-contador {
+  font-size: .78rem;
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: var(--texto-marca);
+  background: var(--icono-verde-fondo);
+}
+.consulta-ayuda { font-size: .84rem; line-height: 1.55; color: var(--texto-secundario); margin: 10px 0; }
+.consulta-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: start; }
+.consulta-grupo { min-inline-size: 0; border: 1px solid var(--borde); border-radius: 12px; padding: 10px; margin: 0; }
+.consulta-grupo legend { font-size: .86rem; font-weight: 650; padding: 0 6px; color: var(--texto-principal); }
+.consulta-ancho { grid-column: 1 / -1; }
+.consulta-opciones { display: flex; flex-wrap: wrap; gap: 7px; }
+.consulta-opciones-scroll { max-height: 230px; overflow: auto; }
+.consulta-multi .consulta-opcion {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 42px; max-width: 100%;
+  padding: 6px 10px; border: 1px solid var(--control-borde); border-radius: 10px;
+  font-size: .85rem; color: var(--texto-principal); cursor: pointer; overflow-wrap: anywhere;
+}
+.consulta-multi .consulta-opcion input[type="checkbox"] {
+  flex: 0 0 16px; width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0;
+  accent-color: var(--boton-primario); appearance: auto;
+}
+.consulta-multi .consulta-opcion:has(input:checked) { background: var(--icono-verde-fondo); color: var(--texto-marca); border-color: var(--control-foco); }
+.consulta-multi :is(summary,input,select,button):focus-visible { outline: 2px solid var(--control-foco); outline-offset: 3px; }
+.consulta-grid .campo { min-width: 0; margin: 0; }
+.consulta-grid .campo input, .consulta-grid .campo select { width: 100%; box-sizing: border-box; }
+.consulta-exportacion .finanzas-acciones { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) { .consulta-grid { grid-template-columns: minmax(0,1fr); } .consulta-multi { padding: 10px; } .consulta-exportacion .finanzas-acciones > button { width: 100%; } }

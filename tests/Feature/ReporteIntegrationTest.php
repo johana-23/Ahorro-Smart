@@ -114,4 +114,18 @@ class ReporteIntegrationTest extends TestCase
             ->assertSee('Plan #9')->assertDontSee('Ver historial del período')->assertDontSee('Consultar meta')->assertDontSee('Consultar versión');
         Http::assertSentCount(2);
     }
+    public function test_reporte_multicriterio_reenvia_los_filtros(): void
+    {
+        $d=$this->datos();
+        $d['filtros']=['tipo'=>null,'categoriaId'=>null,'sinClasificar'=>false,'tipos'=>['INGRESO','GASTO'],'incluirSinClasificar'=>true,'montoMin'=>50];
+        $d['opciones']=['categorias'=>[],'metas'=>[['id'=>7,'nombre'=>'Viaje']]];
+        $this->preparar($d);
+        $q='inicio=2026-11-01&fin=2026-11-30&tipos[]=INGRESO&tipos[]=GASTO&incluirSinClasificar=true&montoMin=50';
+        $this->withSession($this->sesion())->get('/reportes?'.$q)->assertOk()->assertSee('Filtros avanzados')->assertSee('Personalizar exportación');
+        Http::assertSent(function($r){parse_str(parse_url($r->url(),PHP_URL_QUERY)??'',$q);return parse_url($r->url(),PHP_URL_PATH)==='/api/v1/reportes'
+            &&($q['tipos']??null)==='INGRESO,GASTO'&&($q['incluirSinClasificar']??null)==='true'&&($q['montoMin']??null)==='50';});
+        $d['filtros']['montoMin']=60;$this->preparar($d);
+        $this->withSession($this->sesion())->get('/reportes?'.$q)->assertStatus(502);
+    }
+
 }
