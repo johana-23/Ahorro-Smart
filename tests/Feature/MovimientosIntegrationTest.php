@@ -39,20 +39,20 @@ class MovimientosIntegrationTest extends TestCase
     }
     public function test_historial_muestra_api_y_paginacion(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/saldo-inicial'=>Http::response($this->saldo()),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/saldo-inicial'=>Http::response($this->saldo()),
             '*/api/v1/ingresos*'=>Http::response(['usuarioId'=>123,'contenido'=>[$this->ingreso()],'pagina'=>1,'tamano'=>10,'totalElementos'=>11,'totalPaginas'=>2])]);
         $this->withSession($this->sesion())->get('/movimientos?tab=ingresos&page=2')->assertOk()->assertSee('100,25')->assertSee('Salario')->assertSee('10:00:00.123457');
         Http::assertSent(fn($r)=>str_contains($r->url(),'/ingresos?page=1&size=10') && $r->hasHeader('Authorization','Bearer access-prueba'));
     }
     public function test_registro_usa_token_y_no_envia_usuario_del_formulario(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/ingresos'=>Http::response(['usuarioId'=>123,'movimientoId'=>7,'tipo'=>'ingreso','confirmado'=>true,'solicitudRepetida'=>false],201)]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/ingresos'=>Http::response(['usuarioId'=>123,'movimientoId'=>7,'tipo'=>'ingreso','confirmado'=>true,'solicitudRepetida'=>false],201)]);
         $this->withSession($this->sesion())->post('/ingresos',$this->datos()+['usuarioId'=>999])->assertRedirect(route('movimientos.index',['tab'=>'ingresos']))->assertSessionHas('status');
         Http::assertSent(fn($r)=>$r->method()==='POST' && str_ends_with($r->url(),'/ingresos') && $r['monto']==='100.25' && $r['claveIdempotencia']===$this->datos()['clave_idempotencia'] && !isset($r['usuarioId']));
     }
     public function test_reintento_conserva_clave_y_datos(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/saldo-inicial'=>Http::response($this->saldo()),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/saldo-inicial'=>Http::response($this->saldo()),
             '*/api/v1/ingresos'=>Http::sequence()->push([],503)->push(['usuarioId'=>123,'movimientoId'=>7,'tipo'=>'ingreso','confirmado'=>true,'solicitudRepetida'=>true],200)]);
         $this->withSession($this->sesion())->post('/ingresos',$this->datos())->assertRedirect(route('ingresos.create'))->assertSessionHasErrors('movimiento');
         $this->get('/ingresos/create')->assertOk()->assertSee('Reintentar registro')->assertSee($this->datos()['clave_idempotencia']);
@@ -60,7 +60,7 @@ class MovimientosIntegrationTest extends TestCase
     }
     public function test_gasto_insuficiente_y_catalogo_sin_eloquent(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/saldo-inicial'=>Http::response($this->saldo()),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/saldo-inicial'=>Http::response($this->saldo()),
             '*/api/v1/categorias'=>Http::response([['id'=>8,'nombreCategoria'=>'Otros','descripcion'=>'Gastos varios']]),
             '*/api/v1/gastos'=>Http::response(['error'=>'SALDO_INSUFICIENTE'],409)]);
         $this->withSession($this->sesion())->get('/gastos/create')->assertOk()->assertSee('Otros')->assertDontSee('crea una categoría nueva');
@@ -70,7 +70,7 @@ class MovimientosIntegrationTest extends TestCase
     }
     public function test_editar_eliminar_y_respetar_404(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/ingresos/7'=>Http::sequence()->push($this->ingreso())->pushStatus(204),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/ingresos/7'=>Http::sequence()->push($this->ingreso())->pushStatus(204),
             '*/api/v1/ingresos/99'=>Http::response([],404)]);
         $datos=$this->datos(); unset($datos['clave_idempotencia']);
         $this->withSession($this->sesion())->put('/ingresos/7',$datos)->assertRedirect(route('movimientos.index',['tab'=>'ingresos']));
@@ -81,13 +81,13 @@ class MovimientosIntegrationTest extends TestCase
     }
     public function test_hora_historica_solo_envia_hora(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/ingresos/7'=>Http::response($this->ingreso())]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/ingresos/7'=>Http::response($this->ingreso())]);
         $this->withSession($this->sesion())->put('/ingresos/7',['aclarar_hora'=>'1','hora_ingreso'=>'10:00:00.123457'])->assertRedirect(route('movimientos.index',['tab'=>'ingresos']));
         Http::assertSent(fn($r)=>$r->method()==='PUT' && $r->data()===['horaIngreso'=>'10:00:00.123457']);
     }
     public function test_falla_api_no_inventa_saldo_ni_movimientos(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/saldo-inicial'=>Http::response([],503)]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/saldo-inicial'=>Http::response([],503)]);
         $this->withSession($this->sesion())->get('/movimientos')->assertStatus(503)->assertDontSee('$0,00');
     }
 }

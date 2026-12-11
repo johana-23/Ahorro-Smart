@@ -45,7 +45,7 @@ class DashboardIntegrationTest extends TestCase
         // Cada escenario necesita su propia simulación, sin respuestas anteriores.
         Http::swap(new \Illuminate\Http\Client\Factory($this->app['events']));
         Http::preventStrayRequests();
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/dashboard'=>Http::response($payload,$status)]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()), '*/api/v1/dashboard'=>Http::response($payload,$status)]);
     }
     public function test_dashboard_requires_session(): void
     {
@@ -116,7 +116,7 @@ class DashboardIntegrationTest extends TestCase
     }
     public function test_expired_token_refreshes_before_dashboard(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/auth/refresh'=>Http::response(['accessToken'=>'nuevo','tokenType'=>'Bearer','expiresIn'=>900,'refreshToken'=>str_repeat('b',43),'refreshExpiresIn'=>604800]), '*/api/v1/dashboard'=>Http::response($this->datos())]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()), '*/api/v1/auth/refresh'=>Http::response(['accessToken'=>'nuevo','tokenType'=>'Bearer','expiresIn'=>900,'refreshToken'=>str_repeat('b',43),'refreshExpiresIn'=>604800]), '*/api/v1/dashboard'=>Http::response($this->datos())]);
         $this->withSession($this->sesion(true))->get('/dashboard')->assertOk()->assertSessionHas('spring_auth.access_token','nuevo');
         Http::assertSent(fn($r)=>str_ends_with($r->url(),'/dashboard') && $r->hasHeader('Authorization','Bearer nuevo'));
         $this->assertSame(30, app('router')->getRoutes()->getByName('dashboard')->locksFor());
@@ -138,7 +138,7 @@ class DashboardIntegrationTest extends TestCase
     }
     public function test_dashboard_handles_connection_failure(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/dashboard'=>Http::failedConnection()]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()), '*/api/v1/dashboard'=>Http::failedConnection()]);
         $this->withSession($this->sesion())->get('/dashboard')->assertStatus(503)->assertSee('no está disponible');
     }
     public function test_reportes_requiere_autenticacion(): void
@@ -279,4 +279,17 @@ class DashboardIntegrationTest extends TestCase
         }
     }
 
+
+    public function test_rbac_dashboard_parcial_conserva_indicadores_sin_enlaces_ajenos(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_DASHBOARD']])),
+            '*/api/v1/dashboard'=>Http::response($this->datos())]);
+        $r = $this->withSession($this->sesion())->get('/dashboard')->assertOk()
+            ->assertSee('Semáforo financiero')->assertSee('Planta de ahorro')->assertSee('Revisa tu presupuesto')
+            ->assertSee('550.000,00')->assertSee('Meta de prueba')->assertSee('Pago');
+        foreach (['perfil.edit','perfil.saldo.edit','metas.index','metas.create','analisis.index','historial.index','notificaciones.index'] as $ruta) {
+            $r->assertDontSee('href="'.route($ruta).'"',false);
+        }
+        Http::assertSentCount(2);
+    }
 }

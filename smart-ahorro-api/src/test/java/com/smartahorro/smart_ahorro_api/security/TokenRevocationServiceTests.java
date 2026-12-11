@@ -12,6 +12,7 @@ class TokenRevocationServiceTests {
         when(jdbc.queryForObject(anyString(), eq(Integer.class), eq("jti"), eq(1L))).thenReturn(1, 0);
         assertTrue(service.isActive("jti", 1L));
         assertFalse(service.isActive("jti", 1L));
+        verify(jdbc, times(2)).queryForObject(contains("u.activo = 1"), eq(Integer.class), eq("jti"), eq(1L));
     }
     @Test void rechazaIdentificadorAusente() {
         assertFalse(service.isActive(null, 1L));

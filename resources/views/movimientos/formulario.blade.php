@@ -4,7 +4,7 @@
   $campoFecha = 'fecha_'.strtolower($sufijo);
   $campoHora = 'hora_'.strtolower($sufijo);
   $editando = $movimiento !== null;
-  $bloqueado = !$esIngreso && !$editando && $saldo['montoInicialVigente'] === null;
+  $bloqueado = !$esIngreso && !$editando && $saldo !== null && $saldo['montoInicialVigente'] === null;
   $reintento = !$editando && $pendiente !== [];
   $valor = fn($campo, $inicial = '') => $reintento ? ($pendiente[$campo] ?? $inicial) : old($campo, $inicial);
 @endphp
@@ -68,8 +68,13 @@
           @error('origen_ingreso')<small class="campo-error" id="error-origen_ingreso">{{ $message }}</small>@enderror
       </div>
     @else
-      @php($tipoElegido = $valor('tipo_gasto', $movimiento['tipoGasto'] ?? ''))
-      @php($categoriaElegida = $valor('categoria_idcategoria', $movimiento['categoriaId'] ?? ''))
+      @php
+        $tipoElegido = $valor('tipo_gasto', $movimiento['tipoGasto'] ?? '');
+        $categoriaElegida = $valor('categoria_idcategoria', $movimiento['categoriaId'] ?? '');
+        $categoriaOriginal = $movimiento['categoriaId'] ?? null;
+        $categoriaHistorica = $editando && $categoriaOriginal !== null
+            && !in_array($categoriaOriginal, array_column($categorias, 'id'), true);
+      @endphp
       <div class="movimientos-form-fila">
       <div class="campo"><div class="campo-etiqueta"><label for="tipo_gasto"><i class="fa-solid fa-tags" aria-hidden="true"></i> Tipo de gasto</label>
         <details class="dashboard-info"><summary aria-label="Más información"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="dashboard-info-panel">
@@ -84,6 +89,12 @@
       <div class="campo"><label for="categoria_idcategoria"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Categoría</label>
         <select name="categoria_idcategoria" id="categoria_idcategoria" required @disabled($reintento)>
           <option value="">Selecciona una categoría</option>
+          @if ($categoriaHistorica)
+            <option value="{{ $categoriaOriginal }}" @selected((string)$categoriaElegida === (string)$categoriaOriginal)>{{ $movimiento['categoriaNombre'] }} (histórica, no disponible para nuevos gastos)</option>
+          @endif
+          @if ($reintento && $categoriaElegida !== '' && !in_array((string)$categoriaElegida, array_map('strval', array_column($categorias, 'id')), true))
+            <option value="{{ $categoriaElegida }}" selected>Categoría de la solicitud pendiente (no disponible actualmente)</option>
+          @endif
           @foreach ($categorias as $c)<option value="{{ $c['id'] }}" @selected((string)$categoriaElegida === (string)$c['id'])>{{ $c['nombreCategoria'] }}</option>@endforeach
         </select>
         @if ($reintento)<input type="hidden" name="categoria_idcategoria" value="{{ $categoriaElegida }}" />@endif

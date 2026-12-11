@@ -4,7 +4,9 @@
 @section('page-subtitle', 'Registra el punto de partida de tus finanzas y consulta sus correcciones.')
 
 @section('content')
+@if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PERFIL'))
 <p><a href="{{ route('perfil.edit') }}">← Volver a Mi Perfil</a></p>
+@endif
 @php
   $montoAnterior = old('monto');
   $motivoAnterior = old('motivo');

@@ -53,6 +53,8 @@ final class EnsureSpringAuth
             Log::warning('No se pudo verificar la sesión API', ['exception' => get_class($e)]);
             return response('Servicio de autenticación no disponible.', 503);
         }
+        // Identidad verificada para esta solicitud; nunca persistir permisos en sesión.
+        $request->attributes->set('spring_identity', $me);
         return $next($request);
     }
 

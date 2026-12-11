@@ -54,6 +54,11 @@ final class SpringBootApiClient
         return $this->send('put', $path, $payload, $token);
     }
 
+    public function patch(string $path, array $payload, ?string $token = null): Response
+    {
+        return $this->send('patch', $path, $payload, $token);
+    }
+
     public function delete(string $path, ?string $token = null): Response
     {
         return $this->send('delete', $path, [], $token);

@@ -20,7 +20,7 @@
         <h1>Sesión iniciada correctamente</h1>
         <p>Tu identidad ha sido verificada por Smart Ahorro.</p>
         <p>Puedes continuar al panel de Smart Ahorro.</p>
-        <p><a class="btn-primario" href="{{ route('dashboard') }}">Ir al dashboard</a></p>
+        <p><a class="btn-primario" href="{{ route(\App\Support\NavegacionRbac::inicio(request()->attributes->get('spring_identity'))) }}">{{ \App\Support\NavegacionRbac::inicio(request()->attributes->get('spring_identity')) === 'dashboard' ? 'Ir al dashboard' : 'Continuar al panel' }}</a></p>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit" class="btn-secundario">Cerrar sesión</button>

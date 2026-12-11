@@ -36,6 +36,7 @@ class AuthServiceTests {
     void debeAutenticarCredencialesCorrectas() {
 
         User user = mock(User.class);
+        when(user.isActivo()).thenReturn(true);
 
         when(user.getId()).thenReturn(1L);
         when(user.getPassword()).thenReturn("hash-bcrypt");
@@ -60,6 +61,7 @@ class AuthServiceTests {
     void debeRechazarContrasenaIncorrecta() {
 
         User user = mock(User.class);
+        when(user.isActivo()).thenReturn(true);
 
         when(user.getPassword()).thenReturn("hash-bcrypt");
 
@@ -78,6 +80,17 @@ class AuthServiceTests {
                         "ClaveIncorrecta"
                 )
         );
+    }
+
+    @Test
+    void debeRechazarCuentaInactiva() {
+        User user = mock(User.class);
+        when(user.isActivo()).thenReturn(false);
+        when(user.getPassword()).thenReturn("hash-bcrypt");
+        when(userRepository.findByEmailForUpdate("usuario@ejemplo.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("ClaveSegura123!", "hash-bcrypt")).thenReturn(true);
+        assertThrows(BadCredentialsException.class,
+                () -> authService.authenticate("usuario@ejemplo.com", "ClaveSegura123!"));
     }
 
     @Test

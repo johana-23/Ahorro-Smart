@@ -55,6 +55,11 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, "IMAGEN_INVALIDA", "Archivo de imagen ausente o inválido.", request);
     }
 
+    @ExceptionHandler(AdministracionException.class)
+    public ResponseEntity<ApiErrorResponse> handleAdministracion(AdministracionException exception, HttpServletRequest request) {
+        return buildResponse(exception.status(), exception.codigo(), exception.getMessage(), request);
+    }
+
     @ExceptionHandler(MovimientoException.class)
     public ResponseEntity<ApiErrorResponse> handleMovimiento(MovimientoException exception, HttpServletRequest request) {
         return buildResponse(exception.status(), exception.codigo(), exception.getMessage(), request);
@@ -166,6 +171,12 @@ public class GlobalExceptionHandler {
                 status.value() == 429 ? "Demasiadas solicitudes. Intenta mas tarde." : "No fue posible procesar la solicitud",
                 request
         );
+    }
+
+    @ExceptionHandler(com.smartahorro.smart_ahorro_api.security.AutorizacionNoDisponibleException.class)
+    public ResponseEntity<ApiErrorResponse> handleAutorizacionNoDisponible(Exception exception, HttpServletRequest request) {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE",
+                "No fue posible verificar la autorizacion", request);
     }
 
     @ExceptionHandler(BadCredentialsException.class)

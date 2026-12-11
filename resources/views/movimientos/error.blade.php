@@ -5,7 +5,9 @@
 @section('content')
   <x-card>
     <x-alerta tipo="error">{{ $mensaje }}</x-alerta>
-    <a href="{{ route('movimientos.index', ['tab' => $tipo]) }}" class="btn-secundario">Volver a Movimientos</a>
-    <a href="{{ route('dashboard') }}" class="btn-secundario">Volver al Dashboard</a>
+    @if (\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), $tipo === 'gastos' ? 'FIN_GASTOS' : 'FIN_INGRESOS'))
+      <a href="{{ route('movimientos.index', ['tab' => $tipo]) }}" class="btn-secundario">Volver a Movimientos</a>
+    @endif
+    <a href="{{ route(\App\Support\NavegacionRbac::inicio(request()->attributes->get('spring_identity'))) }}" class="btn-secundario">Volver al inicio autorizado</a>
   </x-card>
 @endsection

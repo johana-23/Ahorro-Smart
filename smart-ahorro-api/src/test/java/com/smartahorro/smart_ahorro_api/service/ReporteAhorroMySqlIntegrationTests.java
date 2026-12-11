@@ -23,7 +23,7 @@ class ReporteAhorroMySqlIntegrationTests {
     private final LocalDateTime ahora=LocalDateTime.of(2026,12,7,12,0);
     private final LocalDate inicio=LocalDate.of(2026,11,1),fin=LocalDate.of(2026,11,30);
     @BeforeEach void protegerBase() {
-        assertEquals("smart_ahorro_ia_test",jdbc.queryForObject("SELECT DATABASE()",String.class));
+        assertEquals("smart_ahorro_ia_rbac_test",jdbc.queryForObject("SELECT DATABASE()",String.class));
     }
     private long cuenta() {
         return registration.register(new RegisterRequest("Reporte Ahorro",UUID.randomUUID()+"@example.invalid","ClavePrueba123"));
@@ -123,4 +123,26 @@ class ReporteAhorroMySqlIntegrationTests {
         assertEquals(1,r.metas().getFirst().movimientosPeriodo().registrosInconsistentes());
         assertEquals(0L,jdbc.queryForObject("SELECT COUNT(*) FROM analisis_financiero WHERE usuario_idusuario=?",Long.class,a));
     }
+    @Test void multicriterioMetaEstadoPlanYReservaGlobal() {
+        long a=cuenta(),b=cuenta(),m=meta(a,"en_progreso","100"),c=meta(a,"cancelada","50"),otro=meta(b,"en_progreso","999");
+        long activo=plan(m,"activo");plan(m,"finalizado");plan(c,"finalizado");plan(otro,"activo");
+        aporte(m,"normal","40",inicio.atStartOfDay(),null,null);
+        aporte(m,"normal","10",inicio.atStartOfDay(),null,null);
+        aporte(c,"normal","80",inicio.atStartOfDay(),null,null);
+        aporte(otro,"normal","999",inicio.atStartOfDay(),null,null);
+        var filtro=new com.smartahorro.smart_ahorro_api.dto.FiltroHistorial(null,null,false,
+                java.util.List.of(com.smartahorro.smart_ahorro_api.dto.FiltroHistorial.Tipo.NORMAL,com.smartahorro.smart_ahorro_api.dto.FiltroHistorial.Tipo.VERSION_PLAN),
+                java.util.List.of(),false,java.util.List.of(),null,java.util.List.of(m,otro),new BigDecimal("20"),null,null,"recientes",
+                java.util.List.of("en_progreso"),java.util.List.of("activo"));
+        var r=reportes.consultar(a,inicio,fin,filtro,ahora);
+        var h=historial.consultar(a,inicio,fin,filtro,1,50,ahora);
+        assertEquals(2,h.totalRegistros()); assertEquals(1,h.totales().cantidadAportes());
+        monto("40",h.totales().transferenciasNetasAReserva());
+        monto("40",r.ahorro().movimientosPeriodo().transferenciasNetas());
+        monto("150",r.ahorro().reservaActual().total());
+        assertEquals(1,r.ahorro().metas().size());assertEquals(m,r.ahorro().metas().getFirst().id());
+        assertEquals(1,r.ahorro().planes().size());assertEquals(activo,r.ahorro().planes().getFirst().id());
+        assertFalse(r.opciones().metas().stream().anyMatch(x->x.id()==otro));
+    }
+
 }

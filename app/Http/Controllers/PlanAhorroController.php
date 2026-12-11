@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Api\MetaAhorroApiService;
+use App\Support\NavegacionRbac;
 use App\Services\Api\PlanAhorroApiService;
 use App\Services\Api\MovimientoApiException;
 use Illuminate\Http\Request;
@@ -12,6 +13,13 @@ class PlanAhorroController extends Controller
 {
     public function __construct(private readonly PlanAhorroApiService $api, private readonly MetaAhorroApiService $metas) {}
 
+    private function metaVisible(Request $r, int $id): array
+    {
+        return NavegacionRbac::permite($r->attributes->get('spring_identity'), 'FIN_METAS')
+            ? $this->metas->consultar($r, $id)
+            : ['id'=>$id, 'nombreMeta'=>'Meta #'.$id, 'estadoMeta'=>null];
+    }
+
     private function pendiente(int $meta): string { return 'planes.pendiente.'.$meta; }
     private function borrador(int $meta): string { return 'planes.borrador.'.$meta; }
 
@@ -19,7 +27,7 @@ class PlanAhorroController extends Controller
     {
         try {
             return response()->view('metas.planes.index', [
-                'meta' => $this->metas->consultar($r, $id), 'planes' => $this->api->listar($r, $id),
+                'meta' => $this->metaVisible($r, $id), 'planes' => $this->api->listar($r, $id),
                 'pendiente' => $r->session()->get($this->pendiente($id)),
             ])->header('Cache-Control', 'no-store');
         } catch (MovimientoApiException $e) { return $this->error($r, $e); }
@@ -33,7 +41,7 @@ class PlanAhorroController extends Controller
             'monto_aporte' => ['nullable','string','regex:/\A[0-9]{1,10}(?:\.[0-9]{1,2})?\z/','numeric','min:0.01']]);
         $r->session()->forget($this->borrador($id));
         try {
-            $meta = $this->metas->consultar($r, $id);
+            $meta = $this->metaVisible($r, $id);
             $propuesta = $this->api->proponer($r, $id, ['frecuencia' => $d['frecuencia'], 'montoAporte' => $d['monto_aporte'] ?? null]);
             $cal = $propuesta['evaluacion']['elegido'];
             $clave = (string) Str::uuid();

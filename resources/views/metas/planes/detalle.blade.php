@@ -24,7 +24,7 @@
         <thead><tr><th scope="col">Fecha</th><th scope="col">Esperado (COP)</th><th scope="col">Registrado</th><th scope="col">Pendiente</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
         <tbody>@forelse ($cuotas as $cuota)
           <tr><td>{{ $cuota['fecha'] }}</td><td>${{ number_format($cuota['montoEsperado'], 2, ',', '.') }}</td><td>${{ number_format($cuota['montoRegistrado'], 2, ',', '.') }}</td><td>${{ number_format($cuota['montoPendiente'], 2, ',', '.') }}</td><td>{{ ucfirst($cuota['estado']) }}</td><td>
-          @if ($plan['estado'] === 'activo' && $cuota['montoPendiente'] > 0 && !session()->has('aportes.pendiente'))
+          @if (\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_APORTES') && $plan['estado'] === 'activo' && $cuota['montoPendiente'] > 0 && !session()->has('aportes.pendiente'))
             <details class="ahorro-detalle"><summary>Registrar aporte</summary>
               <form method="POST" action="{{ route('metas.aportar', $plan['metaId']) }}">
                 @csrf
@@ -42,5 +42,5 @@
       </table></div>
     </x-card>
   </div>
-  <p><a class="btn-secundario" href="{{ route('metas.planes.index', $plan['metaId']) }}">Volver a planes</a> <a class="btn-secundario" href="{{ route('metas.aportes.index', $plan['metaId']) }}">Historial de aportes</a></p>
+  <p><a class="btn-secundario" href="{{ route('metas.planes.index', $plan['metaId']) }}">Volver a planes</a> @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_APORTES'))<a class="btn-secundario" href="{{ route('metas.aportes.index', $plan['metaId']) }}">Historial de aportes</a>@endif</p>
 @endsection

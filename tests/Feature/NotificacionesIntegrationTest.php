@@ -33,7 +33,7 @@ class NotificacionesIntegrationTest extends TestCase
     {
         Http::fake(function ($r) use ($aviso,$preferencia) {
             return match (parse_url($r->url(), PHP_URL_PATH)) {
-                '/api/v1/auth/me'=>Http::response(['userId'=>123]),
+                '/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),
                 '/api/v1/perfil'=>Http::response(['usuarioId'=>123,'nombreUsuario'=>'Johana']),
                 '/api/v1/notificaciones'=>Http::response($this->pagina($aviso)),
                 '/api/v1/notificaciones/no-leidas'=>Http::response(['usuarioId'=>123,'noLeidas'=>1]),

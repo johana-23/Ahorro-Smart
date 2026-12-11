@@ -18,7 +18,7 @@
       <div class="metas-resumen-tarjeta">
         <span class="metas-resumen-icono" aria-hidden="true"><i class="fa-solid fa-seedling"></i></span>
         <div>
-          <p class="metas-resumen-etiqueta">Metas activas:</p>
+          <p class="metas-resumen-etiqueta">Metas activas en esta página:</p>
           <p class="metas-resumen-valor">{{ $totalActivas }}</p>
           <div class="barra-progreso" aria-hidden="true"><div class="barra-progreso-relleno" style="width: {{ $proporcionActivas }}%;"></div></div>
         </div>
@@ -26,8 +26,8 @@
       <div class="metas-resumen-tarjeta">
         <div class="meta-anillo metas-resumen-anillo" style="--progreso: {{ $progresoGeneral }}" aria-hidden="true"><span></span></div>
         <div>
-          <p class="metas-resumen-etiqueta">Progreso general:</p>
-          <p class="metas-resumen-valor">{{ $progresoGeneral }}%</p>
+          <p class="metas-resumen-etiqueta">Progreso medio de metas activas en esta página:</p>
+          <p class="metas-resumen-valor">{{ $totalActivas > 0 ? $progresoGeneral.'%' : 'No aplica' }}</p>
         </div>
       </div>
     </div>
@@ -48,11 +48,11 @@
         <i class="fa-solid fa-flag metas-vacio-bandera"></i>
         <i class="fa-solid fa-coins metas-vacio-monedas"></i>
       </span>
-      <h2 class="metas-vacio-titulo">Sin metas activas aún</h2>
-      <p class="metas-vacio-texto"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Crea tu primera meta de ahorro para alcanzar tus sueños.</p>
+      <h2 class="metas-vacio-titulo">{{ $metas->total() === 0 ? 'Sin metas registradas' : 'No hay metas en esta página' }}</h2>
+      <p class="metas-vacio-texto"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ $metas->total() === 0 ? 'Crea tu primera meta de ahorro para alcanzar tus sueños.' : 'Consulta otra página o crea una nueva meta.' }}</p>
       <p class="metas-vacio-detalle">No hay metas en esta página.</p>
       <div class="meta-anillo metas-vacio-anillo" style="--progreso: 0" aria-hidden="true"><span><strong>0%</strong><small>0 metas</small></span></div>
-      <a href="{{ route('metas.create') }}" class="btn-primario metas-crear-primera"><i class="fa-solid fa-plus" aria-hidden="true"></i> Crear mi primera meta</a>
+      <a href="{{ route('metas.create') }}" class="btn-primario metas-crear-primera"><i class="fa-solid fa-plus" aria-hidden="true"></i> {{ $metas->total() === 0 ? 'Crear mi primera meta' : 'Crear nueva meta' }}</a>
       <nav class="metas-atajos" aria-label="Ideas de metas">
         <a href="{{ route('metas.create') }}" class="metas-atajo"><span aria-hidden="true">🏠</span> Casa</a>
         <a href="{{ route('metas.create') }}" class="metas-atajo"><span aria-hidden="true">🚗</span> Vehículo</a>

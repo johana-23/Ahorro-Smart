@@ -25,7 +25,7 @@ class SpringAuthTest extends TestCase
         $refresh = str_repeat('a', 43);
         Http::fake([
             '*/api/v1/auth/login' => Http::response($this->tokens('access-prueba', $refresh)),
-            '*/api/v1/auth/me' => Http::response(['userId' => 123]),
+            '*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
         ]);
         $this->post('/login', ['email' => 'prueba@example.com', 'password' => 'ClaveDePrueba'])
             ->assertRedirect(route('dashboard'))
@@ -40,7 +40,7 @@ class SpringAuthTest extends TestCase
         $old = str_repeat('a', 43); $new = str_repeat('b', 43);
         Http::fake([
             '*/api/v1/auth/refresh' => Http::response($this->tokens('nuevo-access', $new)),
-            '*/api/v1/auth/me' => Http::response(['userId' => 123]),
+            '*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
         ]);
         $this->withSession(['spring_auth' => ['user_id' => 123, 'access_token' => 'viejo-access',
             'refresh_token' => $old, 'expires_at' => time() - 1, 'refresh_expires_at' => time() + 3600]])

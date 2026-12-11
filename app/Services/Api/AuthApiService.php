@@ -52,21 +52,53 @@ final class AuthApiService
         }
     }
 
-    /** Devuelve ['userId' => int] o null si el token ya no es válido. */
+    /** Identidad vigente de Spring Boot; null cuando la sesión no es válida. */
     public function me(string $token): ?array
     {
         $response = $this->client->get('/api/v1/auth/me', $token);
+        $this->checkRateLimit($response);
         if ($response->status() === 401) {
             return null;
         }
-        if (!$response->successful()) {
+        if ($response->status() !== 200) {
             throw new RuntimeException('No fue posible validar la sesion');
         }
         $data = $response->json();
-        if (!is_array($data) || !is_int($data['userId'] ?? null) || $data['userId'] <= 0) {
+        if (!is_array($data) || !is_int($data['userId'] ?? null) || $data['userId'] <= 0
+            || !is_bool($data['activo'] ?? null)) {
             throw new RuntimeException('Respuesta de identidad invalida');
         }
-        return ['userId' => (int) $data['userId']];
+        if (!$data['activo']) {
+            return null;
+        }
+        if (!is_string($data['nombre'] ?? null) || trim($data['nombre']) === ''
+            || !is_string($data['email'] ?? null) || trim($data['email']) === ''
+            || !is_array($data['roles'] ?? null) || !array_is_list($data['roles'])
+            || !is_array($data['permisos'] ?? null) || !array_is_list($data['permisos'])) {
+            throw new RuntimeException('Respuesta de identidad invalida');
+        }
+        $roles = [];
+        foreach ($data['roles'] as $rol) {
+            if (!is_array($rol) || !is_string($rol['codigo'] ?? null)
+                || !preg_match('/\A[A-Z][A-Z0-9_]{0,49}\z/', $rol['codigo'])
+                || !is_string($rol['nombre'] ?? null) || trim($rol['nombre']) === ''
+                || isset($roles[$rol['codigo']])) {
+                throw new RuntimeException('Respuesta de roles invalida');
+            }
+            $roles[$rol['codigo']] = ['codigo' => $rol['codigo'], 'nombre' => $rol['nombre']];
+        }
+        $permisos = [];
+        foreach ($data['permisos'] as $permiso) {
+            if (!is_string($permiso) || !preg_match('/\A[A-Z][A-Z0-9_]{0,79}\z/', $permiso)
+                || isset($permisos[$permiso])) {
+                throw new RuntimeException('Respuesta de permisos invalida');
+            }
+            $permisos[$permiso] = true;
+        }
+        return [
+            'userId' => $data['userId'], 'nombre' => $data['nombre'], 'email' => $data['email'],
+            'activo' => true, 'roles' => array_values($roles), 'permisos' => array_keys($permisos),
+        ];
     }
 
     public function register(string $name, string $email, string $password): array

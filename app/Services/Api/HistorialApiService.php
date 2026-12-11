@@ -20,56 +20,15 @@ final class HistorialApiService
 
     public function __construct(private readonly SpringBootApiClient $api) {}
 
-    private function filtroInvalido(): never
-    {
-        throw new MovimientoApiException(400, 'BAD_REQUEST', 'Revisa las fechas, el tipo, la categoría y la página solicitados.');
-    }
-
     private function invalido(): never
     {
         throw new MovimientoApiException(502, 'RESPUESTA_INVALIDA', 'La respuesta del historial financiero no es válida.');
     }
 
-    private function entero(mixed $v, int $max): int
-    {
-        if (!is_string($v) || !preg_match('/\A[1-9][0-9]{0,18}\z/', $v)
-            || filter_var($v, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>$max]]) === false) $this->filtroInvalido();
-        return (int)$v;
-    }
-
     /** Parámetros web; los campos opcionales vacíos no se envían a la API. */
     public function filtros(Request $r, string $hoy): array
     {
-        $q = $r->query();
-        $permitidos = ['inicio','fin','tipo','categoriaId','sinClasificar','pagina','tamano'];
-        foreach ($q as $k=>$v) {
-            if (!in_array($k, $permitidos, true) || ($v !== null && !is_string($v))) $this->filtroInvalido();
-        }
-        $inicio = $q['inicio'] ?? null; $fin = $q['fin'] ?? null;
-        $p = [];
-        if ($inicio !== null || $fin !== null) {
-            if (!AnalisisFinancieroApiService::fechaValida($inicio) || !AnalisisFinancieroApiService::fechaValida($fin)
-                || $inicio > $fin || $fin > $hoy) $this->filtroInvalido();
-            $p = ['inicio'=>$inicio,'fin'=>$fin];
-        }
-        $tipo = $q['tipo'] ?? null;
-        if ($tipo !== null && $tipo !== '') {
-            if (!isset(self::TIPOS[$tipo])) $this->filtroInvalido();
-            $p['tipo'] = $tipo;
-        }
-        $categoria = $q['categoriaId'] ?? null;
-        $sin = $q['sinClasificar'] ?? 'false';
-        // Opción del selector web; se traduce al booleano del contrato REST.
-        if (!in_array($sin, ['true','false'], true)) $this->filtroInvalido();
-        if ($categoria === 'sin') { $sin = 'true'; $categoria = null; }
-        if ($categoria !== null && $categoria !== '') $p['categoriaId'] = $this->entero($categoria, PHP_INT_MAX);
-        if ($sin === 'true') $p['sinClasificar'] = 'true';
-        if ((isset($p['categoriaId']) && $sin === 'true')
-            || ((isset($p['categoriaId']) || $sin === 'true') && $tipo !== null && $tipo !== '' && $tipo !== 'GASTO')) $this->filtroInvalido();
-        $p['pagina'] = $this->entero($q['pagina'] ?? '1', 2147483647);
-        $p['tamano'] = $this->entero($q['tamano'] ?? '20', 50);
-        if (($p['pagina']-1)*$p['tamano'] > 2147483647) $this->filtroInvalido();
-        return $p;
+        return \App\Support\FiltrosConsultaFinanciera::normalizar($r->query(),$hoy,true);
     }
 
     private function objeto(mixed $d): array
@@ -124,9 +83,8 @@ final class HistorialApiService
             || substr($d['cortePeriodo'],0,10) !== $d['fin']) $this->invalido();
         if (isset($p['inicio']) && ($p['inicio'] !== $d['inicio'] || $p['fin'] !== $d['fin'])) $this->invalido();
         $f = $this->objeto($d['filtros'] ?? null);
-        if (!array_key_exists('tipo',$f) || !array_key_exists('categoriaId',$f)
-            || $f['tipo'] !== ($p['tipo'] ?? null) || $f['categoriaId'] !== ($p['categoriaId'] ?? null)
-            || ($f['sinClasificar'] ?? null) !== (($p['sinClasificar'] ?? 'false') === 'true')) $this->invalido();
+        if (!\App\Support\FiltrosConsultaFinanciera::coinciden($f,$p)
+            || (isset($d['opciones']) && !\App\Support\FiltrosConsultaFinanciera::opcionesValidas($d['opciones']))) $this->invalido();
         foreach (['pagina','tamano','totalRegistros','totalPaginas'] as $k) $this->cantidad($d,$k);
         if ($exportacion && $d['totalRegistros']>500) $this->invalido();
         if ($d['pagina'] !== $p['pagina'] || $d['tamano'] !== $p['tamano']
@@ -173,5 +131,16 @@ final class HistorialApiService
         if ($d['filtros']['tipo']!==null && strtoupper($tipo)!==$d['filtros']['tipo']
             || $d['filtros']['categoriaId']!==null && ($fuente!=='GASTO' || $r['categoriaId']!==$d['filtros']['categoriaId'])
             || $d['filtros']['sinClasificar'] && ($fuente!=='GASTO' || $r['categoriaId']!==null)) $this->invalido();
+        $f=$d['filtros'];
+        if (!empty($f['tipos']) && !in_array(strtoupper($tipo),$f['tipos'],true)) $this->invalido();
+        if ($fuente==='GASTO') {
+            if ((!empty($f['categorias'])||($f['incluirSinClasificar']??false)) && !in_array($r['categoriaId'],$f['categorias']??[],true)
+                && !(($f['incluirSinClasificar']??false)&&$r['categoriaId']===null)) $this->invalido();
+            if (!empty($f['tiposGasto'])&&!in_array($r['tipoGasto'],$f['tiposGasto'],true)) $this->invalido();
+        }
+        if (in_array($fuente,['APORTE','PLAN'],true)&&!empty($f['metas'])&&!in_array($r['metaId'],$f['metas'],true)) $this->invalido();
+        if ($fuente==='PLAN'&&!empty($f['estadosPlan'])&&!in_array($r['estadoPlanActual'],$f['estadosPlan'],true)) $this->invalido();
+        $monto=$r['monto']??$r['montoPeriodico']??abs($r['montoNuevo']-$r['montoAnterior']);
+        if ((isset($f['montoMin'])&&round($monto,2)<$f['montoMin'])||(isset($f['montoMax'])&&round($monto,2)>$f['montoMax'])) $this->invalido();
     }
 }

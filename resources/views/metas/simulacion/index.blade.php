@@ -20,7 +20,7 @@
   <div style="margin-top:20px;">
     <x-card titulo="Proyección del plan vigente">
       @if ($v = $datos['planVigente'])
-        <p><a href="{{ route('planes.detalle', $v['planId']) }}">Consultar plan #{{ $v['planId'] }}</a> · {{ ucfirst($v['frecuencia']) }} · {{ $dinero($v['montoAporte']) }}</p>
+        <p>@if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PLANES'))<a href="{{ route('planes.detalle', $v['planId']) }}">Consultar plan #{{ $v['planId'] }}</a>@else Plan #{{ $v['planId'] }} @endif · {{ ucfirst($v['frecuencia']) }} · {{ $dinero($v['montoAporte']) }}</p>
         <p>Cuotas pendientes: {{ $dinero($v['pendienteCuotas']) }} · Pendiente vencido: {{ $dinero($v['pendienteVencido']) }}</p>
         <p>Importe futuro proyectado según calendario: {{ $dinero($v['proyectadoCalendario']) }}</p>
         <p>Faltante tras las cuotas existentes: {{ $dinero($v['faltanteCalendario']) }}</p>
@@ -91,5 +91,5 @@
   <div style="margin-top:20px;">
     <x-card titulo="Supuestos y limitaciones"><ul>@foreach ($datos['supuestos'] as $s)<li>{{ $s }}</li>@endforeach</ul></x-card>
   </div>
-  <p><a class="btn-secundario" href="{{ route('metas.show', $meta['id']) }}">Volver a la meta</a> <a class="btn-secundario" href="{{ route('metas.planes.index', $meta['id']) }}">Consultar planes</a></p>
+  <p>@if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS'))<a class="btn-secundario" href="{{ route('metas.show', $meta['id']) }}">Volver a la meta</a>@endif @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PLANES'))<a class="btn-secundario" href="{{ route('metas.planes.index', $meta['id']) }}">Consultar planes</a>@endif</p>
 @endsection

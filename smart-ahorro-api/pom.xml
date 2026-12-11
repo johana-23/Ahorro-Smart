@@ -59,6 +59,13 @@
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
 
+        <!-- Compatibilidad JSON de Hibernate 7.2; Spring MVC conserva Jackson 3. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- ImageIO de Java no incluye un lector WEBP. -->
         <dependency>
             <groupId>com.twelvemonkeys.imageio</groupId>

@@ -62,7 +62,9 @@
       <dl><dt><i class="fa-solid fa-wallet" aria-hidden="true"></i> Saldo disponible actual</dt><dd>{{ $dinero($c['saldoDisponible']) }}</dd><dt>Referencia: {{ $c['fechaReferenciaSaldo'] ?? 'No configurada' }}</dt></dl>
     </div>
     <p class="finanzas-muted">Consultado: {{ $fechaHora($c['consultadoEn']) }}. La capacidad declarada no equivale al saldo disponible ni al balance registrado.</p>
-    <a class="btn-secundario" href="{{ route('perfil.edit') }}"><i class="fa-regular fa-user" aria-hidden="true"></i> Revisar perfil financiero</a>
+    @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PERFIL'))
+      <a class="btn-secundario" href="{{ route('perfil.edit') }}"><i class="fa-regular fa-user" aria-hidden="true"></i> Revisar perfil financiero</a>
+    @endif
   </x-card>
   <x-card titulo="Distribución de gastos por categoría" class="analisis-distribucion">
     @if (count($p['categorias']))
@@ -91,6 +93,15 @@
     @if ($comp = $p['comparacion'])
       <p>{{ $comp['inicio'] }} a {{ $comp['fin'] }} · Corte {{ $fechaHora($comp['cortePeriodo']) }}.</p>
       <p>{{ $estado[$comp['estadoDatos']] }}. Una variación de registros no demuestra por sí sola un cambio real de consumo.</p>
+      @php
+        $escalaComparacion = max(1, $a['ingresos'], $a['gastos'], $comp['ingresos'], $comp['gastos']);
+      @endphp
+      <div class="sa-chart-legend" aria-hidden="true"><span class="sa-legend-ingreso">Actual</span><span class="sa-legend-anterior">Anterior</span><small>Misma escala · COP</small></div>
+      <div class="sa-visual-flujo" aria-hidden="true">
+        @foreach(['ingresos'=>'Ingresos','gastos'=>'Gastos'] as $clave=>$etiqueta)
+          <div><span>{{ $etiqueta }}</span><div class="sa-visual-doble"><div class="sa-visual-pista"><span class="sa-visual-barra sa-visual-ingreso" style="--sa-ancho: {{ 100 * max(0,$a[$clave]) / $escalaComparacion }}%"></span></div><div class="sa-visual-pista"><span class="sa-visual-barra sa-visual-anterior" style="--sa-ancho: {{ 100 * max(0,$comp[$clave]) / $escalaComparacion }}%"></span></div></div></div>
+        @endforeach
+      </div>
       <div class="tabla-desplazable finanzas-tabla" role="region" aria-label="Comparación con el período anterior" tabindex="0"><table class="tabla-lista"><thead><tr><th scope="col">Indicador</th><th scope="col">Anterior</th><th scope="col">Actual</th><th scope="col">Variación</th><th scope="col">Variación %</th></tr></thead><tbody>
         @foreach (['Ingresos'=>['ingresos','variacionIngresos','porcentajeVariacionIngresos'],'Gastos'=>['gastos','variacionGastos','porcentajeVariacionGastos'],'Balance'=>['balance','variacionBalance',null]] as $label=>$campos)
           <tr class="analisis-fila-{{ strtolower($label) }}"><th scope="row">{{ $label }}</th><td>{{ $dinero($comp[$campos[0]]) }}</td><td>{{ $dinero($a[$campos[0]]) }}</td><td>{{ $dinero($comp[$campos[1]]) }}</td><td>{{ $campos[2] === null ? 'No aplica' : $porcentaje($comp[$campos[2]]) }}</td></tr>

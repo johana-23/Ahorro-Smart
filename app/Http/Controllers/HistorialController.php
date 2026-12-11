@@ -18,7 +18,7 @@ final class HistorialController extends Controller
             $hoy = now('America/Bogota')->toDateString();
             $consulta = $this->api->filtros($request, $hoy);
             $datos = $this->api->consultar($request, $consulta);
-            $categorias = $this->movimientos->categorias($request);
+            $categorias = isset($datos['opciones']) ? $datos['opciones']['categorias'] : ($request->attributes->get('spring_identity') && !\App\Support\NavegacionRbac::permite($request->attributes->get('spring_identity'),'FIN_GASTOS') ? [] : $this->movimientos->categorias($request));
             $tipos = HistorialApiService::TIPOS;
             // Los enlaces conservan el intervalo efectivo, aun si se usó el mes por defecto.
             $enlaces = array_replace($consulta, ['inicio'=>$datos['inicio'], 'fin'=>$datos['fin']]);

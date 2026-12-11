@@ -21,7 +21,7 @@ class AlertasAhorroMySqlIntegrationTests {
     @Autowired AlertasAhorroService alertas;
 
     @BeforeEach void proteger() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
     }
     private String clave() { return UUID.randomUUID().toString(); }
     private long usuario() {

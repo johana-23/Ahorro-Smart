@@ -46,7 +46,7 @@ class MetasIntegrationTest extends TestCase
 
     public function test_listado_paginado_y_detalle_api(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/metas/7'=>Http::response($this->meta()),
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()), '*/api/v1/metas/7'=>Http::response($this->meta()),
             '*/api/v1/metas?*'=>Http::response(['usuarioId'=>123,'contenido'=>[$this->meta()],'pagina'=>1,'tamano'=>10,'totalElementos'=>11,'totalPaginas'=>2])]);
         $this->withSession($this->sesion())->get('/metas?page=2')->assertOk()->assertSee('Viaje')->assertSee('200,00');
         $this->get('/metas/7')->assertOk()->assertSee('800,00')->assertSee('Editar meta');
@@ -56,7 +56,7 @@ class MetasIntegrationTest extends TestCase
     public function test_encabezado_metas_muestra_nombre_del_usuario_autenticado(): void
     {
         Http::fake([
-            '*/api/v1/auth/me' => Http::response(['userId' => 123]),
+            '*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/perfil' => Http::response(['usuarioId' => 123, 'nombreUsuario' => 'Nombre de prueba']),
             '*/api/v1/metas?*' => Http::response(['usuarioId'=>123,'contenido'=>[$this->meta()],'pagina'=>0,'tamano'=>10,'totalElementos'=>1,'totalPaginas'=>1]),
             '*/api/v1/metas/7' => Http::response($this->meta()),
@@ -71,20 +71,27 @@ class MetasIntegrationTest extends TestCase
     public function test_encabezado_no_muestra_nombre_ajeno_ni_impide_consultar_metas(): void
     {
         Http::fake([
-            '*/api/v1/auth/me' => Http::response(['userId' => 123]),
+            '*/api/v1/auth/me' => Http::response(array_replace($this->identidadFinanciera(), [
+                'nombre' => 'Titular verificado',
+            ])),
             '*/api/v1/perfil' => Http::sequence()
                 ->push(['usuarioId' => 999, 'nombreUsuario' => 'Identidad ajena'], 200)
                 ->push([], 503),
             '*/api/v1/metas/7' => Http::response($this->meta()),
         ]);
+        // Si el perfil financiero no es confiable, usar la identidad validada por /auth/me.
         $this->withSession($this->sesion())->get('/metas/7')->assertOk()->assertSee('Viaje')
-            ->assertSee('<h3>Usuario</h3>', false)->assertDontSee('Identidad ajena');
-        $this->get('/metas/7')->assertOk()->assertSee('Viaje')->assertSee('<h3>Usuario</h3>', false);
+            ->assertSee('<h3>Titular verificado</h3>', false)->assertDontSee('Identidad ajena');
+        $this->get('/metas/7')->assertOk()->assertSee('Viaje')
+            ->assertSee('<h3>Titular verificado</h3>', false)->assertDontSee('Identidad ajena');
+        $this->assertCount(2, Http::recorded(fn($r) => $r->method() === 'GET'
+            && str_ends_with($r->url(), '/api/v1/perfil')
+            && $r->hasHeader('Authorization', 'Bearer access-prueba')));
     }
 
     public function test_creacion_y_reintento_con_misma_clave(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/metas'=>Http::sequence()->push([],503)->push($this->confirmacion(true),200)]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()), '*/api/v1/metas'=>Http::sequence()->push([],503)->push($this->confirmacion(true),200)]);
         $this->withSession($this->sesion())->post('/metas',$this->datos())->assertRedirect(route('metas.create'))->assertSessionHas('metas.pendiente');
         $this->get('/metas/create')->assertOk()->assertSee('Reintentar creación');
         $this->post('/metas',array_replace($this->datos(),['nombre_meta'=>'Otra']))->assertRedirect(route('metas.create'))->assertSessionHasErrors('meta');
@@ -95,7 +102,7 @@ class MetasIntegrationTest extends TestCase
 
     public function test_edicion_y_propiedad(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas/7'=>Http::response($this->meta()), '*/api/v1/metas/8'=>Http::response([],404), '*/api/v1/metas/9'=>Http::response($this->meta(['usuarioId'=>999,'id'=>9]))]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas/7'=>Http::response($this->meta()), '*/api/v1/metas/8'=>Http::response([],404), '*/api/v1/metas/9'=>Http::response($this->meta(['usuarioId'=>999,'id'=>9]))]);
         $this->withSession($this->sesion())->get('/metas/7/edit')->assertOk()->assertSee('Guardar cambios');
         $datos=$this->datos(); unset($datos['monto_inicial'],$datos['clave_idempotencia']);
         $this->put('/metas/7',$datos)->assertRedirect(route('metas.show',7));
@@ -106,7 +113,7 @@ class MetasIntegrationTest extends TestCase
 
     public function test_validacion_no_envia_creacion_invalida(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123])]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera())]);
         $this->withSession($this->sesion())->from('/metas/create')->post('/metas',array_replace($this->datos(),['monto_inicial'=>'2000.00']))->assertRedirect('/metas/create')->assertSessionHasErrors('monto_inicial');
         Http::assertNotSent(fn($r)=>$r->method()==='POST');
     }
@@ -118,7 +125,7 @@ class MetasIntegrationTest extends TestCase
 
     public function test_imagen_privada_y_tipo_de_contenido(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]), '*/api/v1/metas/7/imagen'=>Http::response($this->png(),200,['Content-Type'=>'image/png']), '*/api/v1/metas/8/imagen'=>Http::response([],404), '*/api/v1/metas/9/imagen'=>Http::response('<html>no</html>',200,['Content-Type'=>'text/html'])]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()), '*/api/v1/metas/7/imagen'=>Http::response($this->png(),200,['Content-Type'=>'image/png']), '*/api/v1/metas/8/imagen'=>Http::response([],404), '*/api/v1/metas/9/imagen'=>Http::response('<html>no</html>',200,['Content-Type'=>'text/html'])]);
         $this->withSession($this->sesion())->get('/metas/7/imagen')->assertOk()->assertHeader('Content-Type','image/png')->assertHeader('X-Content-Type-Options','nosniff');
         $this->get('/metas/8/imagen')->assertNotFound();
         $this->get('/metas/9/imagen')->assertStatus(502);
@@ -126,9 +133,21 @@ class MetasIntegrationTest extends TestCase
 
     public function test_fallo_imagen_no_repite_creacion(): void
     {
-        Http::fake(['*/api/v1/auth/me'=>Http::response(['userId'=>123]),'*/api/v1/metas'=>Http::response($this->confirmacion(),201),'*/api/v1/metas/7/imagen'=>Http::response([],503)]);
+        Http::fake(['*/api/v1/auth/me'=>Http::response($this->identidadFinanciera()),'*/api/v1/metas'=>Http::response($this->confirmacion(),201),'*/api/v1/metas/7/imagen'=>Http::response([],503)]);
         $archivo = UploadedFile::fake()->createWithContent('meta.png', $this->png());
         $this->withSession($this->sesion())->post('/metas', $this->datos()+['imagen'=>$archivo])->assertRedirect(route('metas.show',7))->assertSessionHasErrors('imagen')->assertSessionMissing('metas.pendiente');
         $this->assertCount(1, Http::recorded(fn($r)=>$r->method()==='POST' && str_ends_with($r->url(),'/metas')));
+    }
+
+    public function test_rbac_meta_sin_permisos_asociados_oculta_acciones_y_no_consulta_perfil(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_METAS']])),
+            '*/api/v1/metas/7'=>Http::response($this->meta())]);
+        $r=$this->withSession($this->sesion())->get('/metas/7')->assertOk()->assertSee('Viaje')->assertSee('Editar meta')
+            ->assertSee('<h3>Usuario de prueba</h3>',false);
+        foreach (['metas.planes.index','metas.aportes.index','metas.simulacion.index'] as $ruta) {
+            $r->assertDontSee('href="'.route($ruta,7).'"',false);
+        }
+        Http::assertSentCount(2);
     }
 }

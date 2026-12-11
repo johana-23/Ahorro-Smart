@@ -8,13 +8,17 @@
     $id = $meta['id'];
     $activo = $meta['estadoMeta'] === 'en_progreso';
     $cancelada = $meta['estadoMeta'] === 'cancelada';
-    $permitir = !$pendiente && $historial['reservaConciliada'];
+    $permitir = $meta['estadoMeta'] !== null && !$pendiente && $historial['reservaConciliada'];
     $dinero = fn($v) => $v === null ? 'No calculable' : '$'.number_format($v,2,',','.').' COP';
     $tipos = ['saldo_inicial'=>'Ahorro inicial','normal'=>'Aporte real','devolucion'=>'Devolución','reversion_aporte'=>'Reversión de aporte','compensacion_devolucion'=>'Compensación de devolución','ajuste_inicial_aumento'=>'Ajuste inicial: aumento','ajuste_inicial_disminucion'=>'Ajuste inicial: disminución'];
   @endphp
   <x-card titulo="Resumen de la meta">
+    @if ($meta['estadoMeta'] !== null)
     <p><strong>Estado:</strong> <x-badge :tipo="($meta['estadoMeta'] === 'cumplida' ? 'cumplida' : ($meta['estadoMeta'] === 'cancelada' ? 'cancelada' : 'progreso'))">{{ ucfirst(str_replace('_',' ',$meta['estadoMeta'])) }}</x-badge></p>
     <p><strong>Objetivo:</strong> {{ $dinero($meta['montoObjetivo']) }} · <strong>Reserva:</strong> {{ $dinero($meta['montoActual']) }}</p>
+    @else
+      <p>Detalle de la meta no autorizado. Se permite consultar el historial y recuperar confirmaciones pendientes, pero no iniciar operaciones desde este formulario sin conocer el estado de la meta.</p>
+    @endif
     <p><strong>Ahorro inicial vigente:</strong> {{ $dinero($historial['ahorroInicial']) }}</p>
     <p><strong>Aportes nuevos netos:</strong> {{ $dinero($historial['aportesNetos']) }}</p>
     <p><strong>Disponible estimado al consultar:</strong> {{ $dinero($historial['disponible']) }}</p>
@@ -114,5 +118,7 @@
       @if($historial['pagina']+1 < $historial['totalPaginas'])<a class="btn-secundario" href="{{ route('metas.aportes.index',['id'=>$id,'page'=>$historial['pagina']+2]) }}" rel="next">Siguiente</a>@endif
     </nav>
   </x-card></div>
-  <p><a class="btn-secundario" href="{{ route('metas.show',$id) }}">Volver a la meta</a></p>
+  @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS'))
+    <p><a class="btn-secundario" href="{{ route('metas.show',$id) }}">Volver a la meta</a></p>
+  @endif
 @endsection

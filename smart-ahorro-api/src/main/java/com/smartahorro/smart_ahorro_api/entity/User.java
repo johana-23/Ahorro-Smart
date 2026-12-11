@@ -39,8 +39,15 @@ public class User {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "activo", nullable = false)
+    private boolean activo = true;
+
     protected User() {
         // Constructor requerido por JPA.
+    }
+
+    public boolean isActivo() {
+        return activo;
     }
 
     public Long getId() {
@@ -73,6 +80,13 @@ public class User {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public void actualizarEstado(boolean activo) {
+        if (this.activo != activo) {
+            this.activo = activo;
+            this.updatedAt = LocalDateTime.now();
+        }
     }
 
     public void actualizarNombre(String nombre) {

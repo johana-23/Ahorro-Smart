@@ -28,7 +28,7 @@ class HistorialFinancieroMySqlIntegrationTests {
     private final LocalDateTime corte = dia.atTime(12,0);
 
     @BeforeEach void protegerBase() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
     }
     private long cuenta() {
         return registration.register(new RegisterRequest("Usuario Historial", UUID.randomUUID()+"@example.invalid", "ClavePrueba123"));

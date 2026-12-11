@@ -47,7 +47,7 @@ class AuthController extends Controller
                 'spring_auth.expires_at' => time() + max((int) $result['expiresIn'] - 10, 0),
             ]);
 
-            return redirect()->route('dashboard');
+            return redirect()->route(\App\Support\NavegacionRbac::inicio($me))->header('Cache-Control', 'no-store');
 
         } catch (InvalidApiCredentialsException $e) {
             return back()

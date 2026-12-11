@@ -6,20 +6,20 @@ import com.smartahorro.smart_ahorro_api.repository.CategoriaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
-import java.util.Set;
 @Service
 public class CategoriaService {
-    private static final Set<String> AUTORIZADAS=Set.of("Arriendo","Servicios públicos","Alimentación","Transporte","Entretenimiento","Salud","Educación","Otros");
     private final CategoriaRepository repo;
     public CategoriaService(CategoriaRepository repo) { this.repo=repo; }
     @Transactional(readOnly=true)
     public List<CategoriaResponse> listar() {
-        return repo.findAllByOrderByNombreCategoriaAscIdAsc().stream().filter(c->AUTORIZADAS.contains(c.getNombreCategoria()))
+        return repo.findAllByActivaTrueOrderByNombreCategoriaAscIdAsc().stream()
             .map(c->new CategoriaResponse(c.getId(),c.getNombreCategoria(),c.getDescripcion())).toList();
     }
+    // Mantener el bloqueo compartido hasta confirmar la escritura del gasto.
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void validar(Long id) {
-        if(id==null || repo.findById(id).filter(c->AUTORIZADAS.contains(c.getNombreCategoria())).isEmpty())
-            throw MovimientoException.invalido("Selecciona una categoría del catálogo.");
+        if(id==null || repo.findByIdForShare(id).filter(Categoria::isActiva).isEmpty())
+            throw MovimientoException.invalido("Selecciona una categoría activa del catálogo.");
     }
     public String nombre(Long id) { return id==null?"Sin clasificar":repo.findById(id).map(Categoria::getNombreCategoria).orElse("Sin clasificar"); }
 }

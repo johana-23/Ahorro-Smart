@@ -66,7 +66,9 @@ public class GastoService {
             finanzas.verificarResultado(usuario,estado,null,null,true);
             return respuesta(m);
         }
-        var n=datos(d,ahora); categorias.validar(n.categoria());
+        var n=datos(d,ahora);
+        // Una categoria inactiva historica puede conservarse; solo las nuevas asignaciones exigen actividad.
+        if(!java.util.Objects.equals(m.getCategoriaId(), n.categoria())) categorias.validar(n.categoria());
         var anterior=movimiento(m);
         finanzas.validarCambio(estado,anterior,n.movimiento());
         m.actualizar(n.monto(),n.fecha(),n.hora(),n.descripcion(),n.tipo(),n.categoria()); repo.saveAndFlush(m);

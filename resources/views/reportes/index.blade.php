@@ -5,6 +5,8 @@
 @section('content')
 @php
   $a=$datos['resumen']; $c=$a['contextoActual']; $cap=$c['capacidadAhorro'];
+  $f=$datos['filtros'] ?? ['tipo'=>null,'categoriaId'=>null,'sinClasificar'=>false];
+  $descarga=$enlaces;
   $s=$datos['ahorro']; $r=$s['reservaActual']; $mov=$s['movimientosPeriodo'];
   $dinero=fn($v)=>$v===null?'No determinado':'$'.number_format($v,2,',','.').' COP';
   $porcentaje=fn($v)=>$v===null?'No determinado':number_format($v,1,',','.').' %';
@@ -21,7 +23,7 @@
   $maxTipo=max(1,$a['gastosFijos'],$a['gastosVariables']);
 @endphp
 <div class="finanzas-secciones analisis reportes">
-  <x-card titulo="Período del reporte" class="analisis-periodo">
+  <x-card titulo="Filtros del reporte" class="analisis-periodo">
     <x-slot:acciones>
       <div class="analisis-chips">
         <span class="dashboard-chip analisis-chip-estado"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{ $estado[$a['estadoDatos']] }}</span>
@@ -38,19 +40,24 @@
         <div class="campo"><label for="inicio">Fecha inicial</label><input type="date" name="inicio" id="inicio" min="1000-01-01" max="{{ $hoy }}" value="{{ $a['inicio'] }}" required></div>
         <div class="campo"><label for="fin">Fecha final</label><input type="date" name="fin" id="fin" min="1000-01-01" max="{{ $hoy }}" value="{{ $a['fin'] }}" required></div>
       </div>
+      @include('consultas.filtros',['filtros'=>$f,'opciones'=>$datos['opciones'] ?? ['categorias'=>[],'metas'=>[]]])
       <div class="finanzas-acciones">
-        <button type="submit" class="btn-gradiente"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Consultar período</button>
-        <a href="{{ route('reportes.index') }}" class="btn-secundario"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Últimos seis meses</a>
+        <button type="submit" class="btn-gradiente"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Aplicar filtros</button>
+        <a href="{{ route('reportes.index') }}" class="btn-secundario"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Limpiar filtros</a>
       </div>
     </form>
     <div class="reportes-exportar">
-      <a class="btn-secundario reportes-btn-icono reportes-btn-historial" title="Ver historial del período" href="{{ route('historial.index',['inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span class="reportes-oculto">Ver historial del período</span></a>
-      <a class="btn-secundario reportes-btn-icono reportes-btn-pdf" title="Descargar PDF" href="{{ route('reportes.exportar',['formato'=>'pdf','inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span class="reportes-oculto">Descargar PDF</span></a>
-      <a class="btn-secundario reportes-btn-icono reportes-btn-excel" title="Descargar Excel" href="{{ route('reportes.exportar',['formato'=>'xlsx','inicio'=>$a['inicio'],'fin'=>$a['fin']]) }}"><i class="fa-solid fa-file-excel" aria-hidden="true"></i><span class="reportes-oculto">Descargar Excel</span></a>
+      @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_HISTORIAL'))
+        <a class="btn-secundario reportes-btn-icono reportes-btn-historial" title="Ver historial del período" href="{{ route('historial.index',$descarga) }}"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span class="reportes-oculto">Ver historial del período</span></a>
+      @endif
+      <a class="btn-secundario reportes-btn-icono reportes-btn-pdf" title="Descargar PDF" href="{{ route('reportes.exportar',['formato'=>'pdf']+$descarga) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span class="reportes-oculto">Descargar PDF</span></a>
+      <a class="btn-secundario reportes-btn-icono reportes-btn-excel" title="Descargar Excel" href="{{ route('reportes.exportar',['formato'=>'xlsx']+$descarga) }}"><i class="fa-solid fa-file-excel" aria-hidden="true"></i><span class="reportes-oculto">Descargar Excel</span></a>
       <details class="dashboard-info"><summary aria-label="Más información"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary><div class="dashboard-info-panel">
         <p class="finanzas-muted">Incluye el reporte y el historial del período. Máximo 500 registros y 500 metas/versiones de planes en conjunto. Se consultan nuevamente al descargar.</p>
       </div></details>
     </div>
+    @include('consultas.exportar',['rutaExportar'=>'reportes.exportar','esReporte'=>true,'descarga'=>$descarga])
+    <p class="consulta-ayuda">Los movimientos y las gráficas del período respetan los filtros. El saldo disponible y la reserva global se mantienen como contexto actual. Las listas de metas y planes actuales se filtran por meta y estado, no por fecha del movimiento.</p>
   </x-card>
   @php
     // Solo presentación: color e icono de cada indicador.
@@ -76,6 +83,16 @@
         <p class="finanzas-muted">Escala común para ingresos y gastos; escala independiente para la magnitud del balance. Los importes y signos se muestran junto a las barras.</p>
       </div></details>
     </x-slot:acciones>
+    @if(count($datos['meses']))
+      <div class="sa-chart-legend" aria-hidden="true"><span class="sa-legend-ingreso">Ingresos</span><span class="sa-legend-gasto">Gastos</span><small>Misma escala · COP</small></div>
+      <div class="sa-chart-scroll" role="region" aria-label="Gráfica mensual de ingresos y gastos; valores exactos debajo" tabindex="0">
+        <div class="sa-chart-months" style="--sa-meses: {{ max(1,count($datos['meses'])) }}" aria-hidden="true">
+          @foreach($datos['meses'] as $m)
+            <div class="sa-chart-month"><div class="sa-chart-pair"><span class="sa-chart-column sa-visual-ingreso" style="--sa-alto: {{ 100 * max(0,$m['ingresos']) / $maxMes }}%" title="Ingresos {{ $dinero($m['ingresos']) }}"></span><span class="sa-chart-column sa-visual-gasto" style="--sa-alto: {{ 100 * max(0,$m['gastos']) / $maxMes }}%" title="Gastos {{ $dinero($m['gastos']) }}"></span></div><span class="sa-chart-month-label">{{ $m['mes'] }}{{ $m['parcial']?' · Parcial':'' }}</span></div>
+          @endforeach
+        </div>
+      </div>
+    @endif
     <div class="reporte-barras">
       @foreach($datos['meses'] as $m)
         <div class="reporte-mes">
@@ -167,10 +184,12 @@
         <p>Transferencias netas: {{ $dinero($m['movimientosPeriodo']['transferenciasNetas']) }} · Variación de reserva declarada: {{ $dinero($m['movimientosPeriodo']['variacionReservaDeclarada']) }}.</p>
         @if($m['movimientosPeriodo']['registrosInconsistentes']>0)<p>Referencias inconsistentes: {{ $m['movimientosPeriodo']['registrosInconsistentes'] }}.</p>@endif
         </div></details>
-        <a class="btn-secundario reportes-btn-consultar" href="{{ route('metas.show',['id'=>$m['id']]) }}"><i class="fa-regular fa-eye" aria-hidden="true"></i> Consultar meta</a>
+        @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_METAS'))
+          <a class="btn-secundario reportes-btn-consultar" href="{{ route('metas.show',['id'=>$m['id']]) }}"><i class="fa-regular fa-eye" aria-hidden="true"></i> Consultar meta</a>
+        @endif
       </article>
     @empty
-      <div class="analisis-vacio"><i class="fa-solid fa-bullseye" aria-hidden="true"></i><p>No hay metas registradas.</p></div>
+      <div class="analisis-vacio"><i class="fa-solid fa-bullseye" aria-hidden="true"></i><p>No hay metas registradas que coincidan con la selección.</p></div>
     @endforelse
   </x-card>
   <x-card titulo="Planes de ahorro y cuotas" class="reportes-planes">
@@ -191,10 +210,12 @@
         <div class="finanzas-grid">
           @foreach(['Monto programado'=>$q['montoProgramado'],'Crédito neto actual'=>$q['creditoActual'],'Pendiente actual'=>$q['pendienteActual'],'Pendiente vencido activo'=>$q['pendienteVencidoActivo']] as $label=>$valor)<dl><dt><i class="fa-solid {{ ['Monto programado'=>'fa-calendar-days','Crédito neto actual'=>'fa-circle-check','Pendiente actual'=>'fa-hourglass-half','Pendiente vencido activo'=>'fa-triangle-exclamation'][$label] }}" aria-hidden="true"></i> {{ $label }}</dt><dd>{{ $dinero($valor) }}</dd></dl>@endforeach
         </div>
-        <a class="btn-secundario reportes-btn-consultar" href="{{ route('planes.detalle',['plan'=>$p['id']]) }}"><i class="fa-regular fa-eye" aria-hidden="true"></i> Consultar versión</a>
+        @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PLANES'))
+          <a class="btn-secundario reportes-btn-consultar" href="{{ route('planes.detalle',['plan'=>$p['id']]) }}"><i class="fa-regular fa-eye" aria-hidden="true"></i> Consultar versión</a>
+        @endif
       </article>
     @empty
-      <div class="analisis-vacio"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><p>No hay planes registrados.</p></div>
+      <div class="analisis-vacio"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><p>No hay planes registrados que coincidan con la selección.</p></div>
     @endforelse
   </x-card>
 </div>

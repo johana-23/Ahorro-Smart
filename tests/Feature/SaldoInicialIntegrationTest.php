@@ -53,7 +53,7 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_muestra_registro_ausente_sin_inventar_saldo(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial' => Http::response($this->saldo(false)),
             '*/api/v1/saldo-inicial/ajustes' => Http::response(['usuarioId' => 123, 'ajustes' => []])]);
         $r = $this->withSession($this->sesion())->get(self::RUTA)->assertOk()
@@ -64,7 +64,7 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_presenta_historial_y_advertencia_negativa(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial' => Http::response($this->saldo()),
             '*/api/v1/saldo-inicial/ajustes' => Http::response(['usuarioId' => 123, 'ajustes' => [$this->ajuste()]])]);
         $this->withSession($this->sesion())->get(self::RUTA)->assertOk()
@@ -78,7 +78,7 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_saldo_historico_sin_hora_conserva_referencia(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial' => Http::response(array_replace($this->saldo(), ['fechaHoraReferencia' => null])),
             '*/api/v1/saldo-inicial/ajustes' => Http::response(['usuarioId' => 123, 'ajustes' => []])]);
         $this->withSession($this->sesion())->get(self::RUTA)->assertOk()
@@ -87,14 +87,14 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_referencia_exacta_que_no_coincide_con_fecha_es_rechazada(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial' => Http::response(array_replace($this->saldo(), ['fechaHoraReferencia' => '2026-12-02T10:00:00']))]);
         $this->withSession($this->sesion())->get(self::RUTA)->assertStatus(502);
     }
 
     public function test_registro_envia_solo_monto_y_acepta_cero(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial' => Http::response(array_replace($this->saldo(), ['montoInicialVigente' => 0, 'saldoActual' => 0]), 201)]);
         $this->withSession($this->sesion())->post(self::RUTA, ['monto' => '0', 'usuarioId' => 999, 'fechaReferencia' => '2000-01-01'])
             ->assertRedirect(route('perfil.edit'))->assertSessionHas('status');
@@ -103,7 +103,7 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_ajuste_envia_clave_y_campos_autorizados(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial/ajustes' => Http::response(['usuarioId' => 123, 'ajuste' => $this->ajuste()])]);
         $this->withSession($this->sesion())->post(self::RUTA.'/ajustes', $this->entrada() + ['usuarioId' => 999, 'montoAnterior' => '1'])
             ->assertRedirect(route('perfil.saldo.edit'))->assertSessionHas('status');
@@ -113,7 +113,7 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_rechaza_importes_invalidos_y_ajuste_sin_motivo(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123])]);
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera())]);
         foreach (['-1', '1.001', '10000000000'] as $monto) {
             $this->withSession($this->sesion())->from(self::RUTA)->post(self::RUTA, ['monto' => $monto])->assertSessionHasErrors('monto');
         }
@@ -124,14 +124,14 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_rechaza_identidad_ajena(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial' => Http::response(array_replace($this->saldo(), ['usuarioId' => 999]))]);
         $this->withSession($this->sesion())->get(self::RUTA)->assertStatus(502)->assertDontSee('300.000,00');
     }
 
     public function test_conflicto_no_reporta_exito(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial/ajustes' => Http::response([], 409)]);
         $this->withSession($this->sesion())->post(self::RUTA.'/ajustes', $this->entrada())
             ->assertRedirect(route('perfil.saldo.edit'))->assertSessionHasErrors('saldo')->assertSessionMissing('status');
@@ -139,7 +139,7 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_conexion_fallida_conserva_clave_para_reintento(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial/ajustes' => Http::failedConnection()]);
         $this->withSession($this->sesion())->post(self::RUTA.'/ajustes', $this->entrada())
             ->assertRedirect(route('perfil.saldo.edit'))->assertSessionHasErrors('saldo')->assertSessionMissing('status')
@@ -148,7 +148,7 @@ class SaldoInicialIntegrationTest extends TestCase
 
     public function test_401_invalida_sesion(): void
     {
-        Http::fake(['*/api/v1/auth/me' => Http::response(['userId' => 123]),
+        Http::fake(['*/api/v1/auth/me' => Http::response($this->identidadFinanciera()),
             '*/api/v1/saldo-inicial' => Http::response([], 401)]);
         $this->withSession($this->sesion())->get(self::RUTA)->assertRedirect(route('login'))->assertSessionMissing('spring_auth.access_token');
     }
@@ -160,5 +160,15 @@ class SaldoInicialIntegrationTest extends TestCase
         }
         $this->get('/reportes')->assertRedirect(route('login'));
         Http::assertNothingSent();
+    }
+
+    public function test_rbac_saldo_independiente_registra_y_regresa_a_ruta_autorizada(): void
+    {
+        Http::fake(['*/api/v1/auth/me'=>Http::response(array_replace($this->identidadFinanciera(), ['roles'=>[['codigo'=>'PERSONALIZADO','nombre'=>'Personalizado']], 'permisos'=>['FIN_SALDO']])),
+            '*/api/v1/saldo-inicial'=>Http::sequence()->push(array_replace($this->saldo(), ['montoInicialVigente'=>0,'saldoActual'=>0]),201)->push($this->saldo()),
+            '*/api/v1/saldo-inicial/ajustes'=>Http::response(['usuarioId'=>123,'ajustes'=>[]])]);
+        $this->withSession($this->sesion())->post(self::RUTA,['monto'=>'0'])->assertRedirect(route('perfil.saldo.edit'))->assertSessionHas('status');
+        $this->get(self::RUTA)->assertOk()->assertDontSee('href="'.route('perfil.edit').'"',false);
+        Http::assertNotSent(fn($r)=>str_ends_with($r->url(),'/api/v1/perfil'));
     }
 }

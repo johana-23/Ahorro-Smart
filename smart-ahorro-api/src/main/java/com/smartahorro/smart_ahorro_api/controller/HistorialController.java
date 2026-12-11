@@ -2,7 +2,6 @@ package com.smartahorro.smart_ahorro_api.controller;
 
 import com.smartahorro.smart_ahorro_api.dto.HistorialResponse;
 import com.smartahorro.smart_ahorro_api.service.HistorialFinancieroService;
-import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +24,7 @@ public class HistorialController {
     public ResponseEntity<HistorialResponse> consultar(@AuthenticationPrincipal Jwt jwt,
             @RequestParam MultiValueMap<String, String> parametros) {
         var consulta = new ParametrosConsultaFinanciera(parametros,
-                Set.of("inicio", "fin", "tipo", "categoriaId", "sinClasificar", "pagina", "tamano"));
+                ParametrosConsultaFinanciera.permitidos(true));
         var periodo = consulta.periodo();
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(historial.consultar(Long.parseLong(jwt.getSubject()), periodo.inicio(), periodo.fin(),
@@ -36,7 +35,7 @@ public class HistorialController {
     public ResponseEntity<HistorialResponse> exportar(@AuthenticationPrincipal Jwt jwt,
             @RequestParam MultiValueMap<String, String> parametros) {
         var consulta = new ParametrosConsultaFinanciera(parametros,
-                Set.of("inicio", "fin", "tipo", "categoriaId", "sinClasificar"));
+                ParametrosConsultaFinanciera.permitidos(false));
         var periodo = consulta.periodo();
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(historial.exportar(Long.parseLong(jwt.getSubject()), periodo.inicio(), periodo.fin(), consulta.filtro()));

@@ -20,7 +20,9 @@
     @if ($e['viabilidadRequerido'] !== 'VIABLE' || $advertencia)
       <x-alerta tipo="aviso">Revisa el plazo, el objetivo, el aporte o los datos de tu perfil financiero. Las cuotas son estimaciones, no dinero disponible ni reservado.</x-alerta>
     @endif
-    <a href="{{ route('perfil.edit') }}" class="btn-secundario">Revisar perfil financiero</a>
+    @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PERFIL'))
+      <a href="{{ route('perfil.edit') }}" class="btn-secundario">Revisar perfil financiero</a>
+    @endif
     <a href="{{ route('metas.planes.index', $meta['id']) }}" class="btn-secundario">Ajustar propuesta</a>
   </x-card>
   <div style="margin-top:20px;">

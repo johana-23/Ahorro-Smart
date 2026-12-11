@@ -30,10 +30,16 @@
         <p>Meta cancelada. Se conserva el historial.</p>
       @endif
       @if ($meta['estadoMeta'] !== 'cancelada')
-        <p><a href="{{ route('metas.simulacion.index', $meta['id']) }}" class="btn-secundario">Proyecciones y simulaciones</a></p>
+        @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_SIMULACIONES'))
+          <p><a href="{{ route('metas.simulacion.index', $meta['id']) }}" class="btn-secundario">Proyecciones y simulaciones</a></p>
+        @endif
       @endif
-      <p><a href="{{ route('metas.planes.index', $meta['id']) }}" class="btn-secundario">Planes de ahorro y cuotas</a></p>
-      <p><a href="{{ route('metas.aportes.index', $meta['id']) }}" class="btn-gradiente">Aportes, historial y cancelación</a></p>
+      @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_PLANES'))
+        <p><a href="{{ route('metas.planes.index', $meta['id']) }}" class="btn-secundario">Planes de ahorro y cuotas</a></p>
+      @endif
+      @if(\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_APORTES'))
+        <p><a href="{{ route('metas.aportes.index', $meta['id']) }}" class="btn-gradiente">Aportes, historial y cancelación</a></p>
+      @endif
       <hr style="border:none; border-top:1px solid var(--borde); margin:16px 0;" />
       <form method="POST" action="{{ route('metas.imagen.guardar', $meta['id']) }}" enctype="multipart/form-data">
         @csrf

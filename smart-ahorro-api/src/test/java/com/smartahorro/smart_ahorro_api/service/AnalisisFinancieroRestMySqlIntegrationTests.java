@@ -32,7 +32,7 @@ class AnalisisFinancieroRestMySqlIntegrationTests {
     record Cuenta(long id, String token) {}
 
     @BeforeEach void preparar() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
@@ -102,7 +102,12 @@ class AnalisisFinancieroRestMySqlIntegrationTests {
         var c = cuenta();
         mvc.perform(get(RUTA)).andExpect(status().isUnauthorized());
         mvc.perform(get(RUTA).header("Authorization", "Bearer invalido")).andExpect(status().isUnauthorized());
-        mvc.perform(post(RUTA).header("Authorization", c.token())).andExpect(status().isMethodNotAllowed());
+        // RBAC deniega metodos no inventariados antes de llegar al controlador.
+        mvc.perform(post(RUTA).header("Authorization", c.token()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("FORBIDDEN"))
+                .andExpect(header().string("Cache-Control", "no-store"));
         verificarSinPersistencia(c);
     }
 

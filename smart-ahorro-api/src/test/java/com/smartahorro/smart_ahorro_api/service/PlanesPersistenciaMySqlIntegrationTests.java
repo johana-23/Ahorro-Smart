@@ -33,7 +33,7 @@ class PlanesPersistenciaMySqlIntegrationTests {
     private TransactionTemplate tx;
 
     @BeforeEach void preparar() {
-        assertEquals("smart_ahorro_ia_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+        assertEquals("smart_ahorro_ia_rbac_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         tx = new TransactionTemplate(transacciones);
         tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
     }

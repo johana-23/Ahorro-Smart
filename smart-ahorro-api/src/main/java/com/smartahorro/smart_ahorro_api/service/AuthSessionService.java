@@ -47,7 +47,7 @@ public class AuthSessionService {
     @Transactional(noRollbackFor = BadCredentialsException.class)
     public SessionResponse refresh(String rawToken) {
         String hash = hash(rawToken);
-        TokenRow row = lockToken(hash);
+        TokenRow row = lockToken(hash, true);
         if (row == null || row.revoked() || !row.expiresAt().isAfter(now())) throw invalid();
         if (row.consumed()) {
             revocations.revokeFamily(row.family());
@@ -64,16 +64,17 @@ public class AuthSessionService {
 
     @Transactional
     public void logout(String rawToken) {
-        TokenRow row = lockToken(hash(rawToken));
+        TokenRow row = lockToken(hash(rawToken), false);
         if (row != null) revocations.revokeFamily(row.family());
     }
 
-    private TokenRow lockToken(String hash) {
+    private TokenRow lockToken(String hash, boolean requiereActiva) {
         List<Long> ids = jdbc.query("SELECT user_id FROM refresh_tokens WHERE token_hash = ?",
                 (rs, i) -> rs.getLong(1), hash);
         if (ids.isEmpty()) return null;
         // Mismo orden de bloqueo que login y restablecimiento de contraseña.
-        if (users.findByIdForUpdate(ids.getFirst()).isEmpty()) return null;
+        var usuario = users.findByIdForUpdate(ids.getFirst());
+        if (usuario.isEmpty() || (requiereActiva && !usuario.get().isActivo())) return null;
         List<TokenRow> rows = jdbc.query("""
                 SELECT user_id, family_id, expires_at, consumed_at, revoked_at
                 FROM refresh_tokens WHERE token_hash = ? FOR UPDATE

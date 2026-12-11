@@ -3,18 +3,20 @@ namespace App\Http\Controllers;
 use App\Services\Api\MovimientoApiException;
 use App\Services\Api\MovimientoApiService;
 use Illuminate\Http\Request;
+use App\Support\NavegacionRbac;
 
 class MovimientoController extends Controller
 {
     public function __construct(private readonly MovimientoApiService $api) {}
     public function index(Request $request)
     {
-        $tab = $request->query('tab') === 'gastos' ? 'gastos' : 'ingresos';
+        $identidad = $request->attributes->get('spring_identity');
+        $tab = NavegacionRbac::pestanaMovimientos($identidad, $request->query('tab'));
         try {
-            $saldo = $this->api->saldo($request);
+            $saldo = NavegacionRbac::permite($identidad, 'FIN_SALDO') ? $this->api->saldo($request) : null;
             $movimientos = $this->api->listar($request, $tab);
             return response()->view('movimientos.index', ['tab'=>$tab, 'movimientos'=>$movimientos,
-                'saldo'=>$saldo, 'nombreUsuario'=>$saldo['nombreUsuario']])->header('Cache-Control','no-store');
+                'saldo'=>$saldo, 'nombreUsuario'=>$saldo['nombreUsuario'] ?? $identidad['nombre']])->header('Cache-Control','no-store');
         } catch (MovimientoApiException $e) {
             if ($e->status === 401) {
                 $request->session()->invalidate(); $request->session()->regenerateToken();

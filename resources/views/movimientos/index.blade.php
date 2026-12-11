@@ -6,16 +6,20 @@
 
 @section('content')
   <nav class="movimientos-tabs" aria-label="Secciones de movimientos">
+    @if (\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_INGRESOS'))
     <a href="{{ route('movimientos.index', ['tab' => 'ingresos']) }}"
        @if ($tab === 'ingresos') aria-current="page" @endif
        class="movimientos-tab movimientos-tab-ingresos {{ $tab === 'ingresos' ? 'active' : '' }}">
       <i class="fa-solid fa-circle-arrow-up" aria-hidden="true"></i> Ingresos
     </a>
+    @endif
+    @if (\App\Support\NavegacionRbac::permite(request()->attributes->get('spring_identity'), 'FIN_GASTOS'))
     <a href="{{ route('movimientos.index', ['tab' => 'gastos']) }}"
        @if ($tab === 'gastos') aria-current="page" @endif
        class="movimientos-tab movimientos-tab-gastos {{ $tab === 'gastos' ? 'active' : '' }}">
       <i class="fa-solid fa-circle-arrow-down" aria-hidden="true"></i> Gastos
     </a>
+    @endif
   </nav>
 
   @include('movimientos.saldo')
@@ -24,7 +28,7 @@
   @endif
   <x-card :titulo="$tab === 'ingresos' ? 'Historial de ingresos' : 'Historial de gastos'" class="movimientos-historial movimientos-historial-{{ $tab }}">
     <x-slot:acciones>
-      @if ($tab === 'ingresos' || $saldo['montoInicialVigente'] !== null)
+      @if ($tab === 'ingresos' || $saldo === null || $saldo['montoInicialVigente'] !== null)
         <a href="{{ route($tab.'.create') }}" class="btn-primario"><i class="fa-solid fa-plus" aria-hidden="true"></i> {{ $tab === 'ingresos' ? 'Nuevo ingreso' : 'Nuevo gasto' }}</a>
       @else
         <span class="dashboard-chip dashboard-chip-aviso">Configura primero tu saldo inicial.</span>

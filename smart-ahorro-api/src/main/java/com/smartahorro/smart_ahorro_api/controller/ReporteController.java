@@ -2,7 +2,6 @@ package com.smartahorro.smart_ahorro_api.controller;
 
 import com.smartahorro.smart_ahorro_api.dto.ReporteResponse;
 import com.smartahorro.smart_ahorro_api.service.ReporteFinancieroService;
-import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,15 +23,17 @@ public class ReporteController {
     @GetMapping
     public ResponseEntity<ReporteResponse> consultar(@AuthenticationPrincipal Jwt jwt,
             @RequestParam MultiValueMap<String, String> parametros) {
-        var periodo = new ParametrosConsultaFinanciera(parametros, Set.of("inicio", "fin")).periodo();
+        var consulta = new ParametrosConsultaFinanciera(parametros, ParametrosConsultaFinanciera.permitidos(false));
+        var periodo = consulta.periodo();
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(reportes.consultar(Long.parseLong(jwt.getSubject()), periodo.inicio(), periodo.fin()));
+                .body(reportes.consultarFiltrado(Long.parseLong(jwt.getSubject()), periodo.inicio(), periodo.fin(), consulta.filtro()));
     }
     @GetMapping("/exportacion")
     public ResponseEntity<ReporteFinancieroService.Exportacion> exportar(@AuthenticationPrincipal Jwt jwt,
             @RequestParam MultiValueMap<String, String> parametros) {
-        var periodo = new ParametrosConsultaFinanciera(parametros, Set.of("inicio", "fin")).periodo();
+        var consulta = new ParametrosConsultaFinanciera(parametros, ParametrosConsultaFinanciera.permitidos(false));
+        var periodo = consulta.periodo();
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(reportes.exportar(Long.parseLong(jwt.getSubject()), periodo.inicio(), periodo.fin()));
+                .body(reportes.exportar(Long.parseLong(jwt.getSubject()), periodo.inicio(), periodo.fin(), consulta.filtro()));
     }
 }
